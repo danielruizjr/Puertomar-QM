@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consulta de Embarques (Inspector) - Puertomar</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @media screen and (max-width: 768px) {
+            input, select, textarea {
+                font-size: 16px !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- BARRA SUPERIOR FIJA -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex justify-between items-center gap-2">
+            <div class="flex items-center gap-3">
+                <a href="dashboard.html" class="flex items-center gap-2">
+                    <img src="LOGO-HEADER-BLCK-PTM-1.webp" alt="Puertomar" class="h-8 sm:h-9 object-contain">
+                </a>
+                <span class="text-xs font-bold text-slate-400 border-l pl-3 border-slate-300 uppercase tracking-wider hidden sm:inline">
+                    Embarques • Inspector
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <a href="dashboard.html" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition">
+                    &larr; Áreas
+                </a>
+                <div class="text-right hidden md:block">
+                    <p class="text-[10px] text-slate-400 uppercase">Inspector:</p>
+                    <p id="nombreInspectorHeader" class="text-xs font-bold text-slate-800">Cargando...</p>
+                </div>
+                <button type="button" onclick="cerrarSesion()" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-lg transition cursor-pointer">
+                    Salir
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-6 space-y-4">
+
+        <!-- CABECERA + BOTÓN NUEVO EMBARQUE -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 uppercase">
+                    Inspecciones de Embarque
+                </h1>
+                <p class="text-xs text-slate-500">
+                    Consulta registros por fecha o texto, continúa inspecciones <b>En Proceso</b> o revisa reportes <b>Cerrados</b>.
+                </p>
+            </div>
+            <a href="inspeccion_embarques.html?modo=nuevo"
+               class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold rounded-lg shadow transition text-center shrink-0">
+                + Nuevo Embarque
+            </a>
+        </div>
+
+        <!-- FILTROS DE BÚSQUEDA -->
+        <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="btnAtajoHoy" onclick="aplicarAtajoFecha('hoy')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white cursor-pointer transition">
+                        Hoy
+                    </button>
+                    <button type="button" id="btnAtajoSemana" onclick="aplicarAtajoFecha('semana')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                        Últimos 7 días
+                    </button>
+                    <button type="button" id="btnAtajoMes" onclick="aplicarAtajoFecha('mes')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                        Este mes
+                    </button>
+                    <button type="button" id="btnAtajoTodos" onclick="aplicarAtajoFecha('todos')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                        Todos
+                    </button>
+                </div>
+                <span id="contadorResultados" class="text-xs font-bold text-slate-500">Cargando registros...</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Desde:</label>
+                    <input type="date" id="filtroFechaDesde" onchange="cambiarFiltro()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Hasta:</label>
+                    <input type="date" id="filtroFechaHasta" onchange="cambiarFiltro()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Estado:</label>
+                    <select id="filtroEstado" onchange="cambiarFiltro()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
+                        <option value="TODOS">Todos</option>
+                        <option value="En Proceso">En Proceso</option>
+                        <option value="Cerrado">Cerrado</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block font-bold text-slate-600 mb-1">Buscar (N° Embarque, Contenedor, Cliente, Destino, Inspector):</label>
+                    <input type="text" id="filtroTexto" oninput="cambiarFiltro()" placeholder="Escriba para filtrar..."
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white uppercase">
+                </div>
+            </div>
+        </section>
+
+        <!-- LISTADO DE REGISTROS (MÁX. 10 POR PÁGINA) -->
+        <section id="contenedorRegistros" class="space-y-3">
+            <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+                Consultando registros en Supabase...
+            </div>
+        </section>
+
+        <!-- BARRA DE PAGINACIÓN INFERIOR -->
+        <nav id="barraPaginacion" aria-label="Paginación de embarques"
+             class="hidden bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+        </nav>
+
+    </main>
+
+    <!-- MODAL VISOR DE FOTOS -->
+    <div id="modalFotos" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/75 p-4">
+        <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+                <div>
+                    <h3 id="tituloModalFotos" class="text-sm font-extrabold text-slate-900 uppercase">Soporte Fotográfico</h3>
+                    <p id="subtituloModalFotos" class="text-xs text-slate-500"></p>
+                </div>
+                <button type="button" onclick="cerrarModalFotos()"
+                    class="px-3 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold rounded-lg cursor-pointer">
+                    Cerrar ✕
+                </button>
+            </div>
+            <div id="cuerpoModalFotos" class="p-4 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4"></div>
+        </div>
+    </div>
+
+    <script type="module">
+        import {
+            supabase,
+            BUCKET_FOTOS,
+            requerirSesionYRol,
+            cerrarSesionUsuario
+        } from "./usuarios.js";
+
+        const TABLA_EMBARQUES = "embarques";
+        const REGISTROS_POR_PAGINA = 10;
+
+        let registrosCache = [];
+        let paginaActual = 1;
+        let perfilActual = null;
+        let canalRealtime = null;
+
+        function obtenerFechaEcuadorISO(offsetDias = 0) {
+            const base = new Date(Date.now() + offsetDias * 86400000);
+            const partes = new Intl.DateTimeFormat("en-CA", {
+                timeZone: "America/Guayaquil",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }).formatToParts(base);
+            const y = partes.find(p => p.type === "year")?.value || "2026";
+            const m = partes.find(p => p.type === "month")?.value || "01";
+            const d = partes.find(p => p.type === "day")?.value || "01";
+            return `${y}-${m}-${d}`;
+        }
+
+        function obtenerMinutosActualesEcuador() {
+            const partes = new Intl.DateTimeFormat("en-GB", {
+                timeZone: "America/Guayaquil",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false
+            }).formatToParts(new Date());
+            const hh = parseInt(partes.find(p => p.type === "hour")?.value || "0", 10);
+            const mm = parseInt(partes.find(p => p.type === "minute")?.value || "0", 10);
+            return hh * 60 + mm;
+        }
+
+        function horaAMinutos(horaStr) {
+            if (!horaStr || typeof horaStr !== "string") return null;
+            const partes = horaStr.trim().split(":");
+            if (partes.length < 2) return null;
+            const h = parseInt(partes[0], 10);
+            const m = parseInt(partes[1], 10);
+            if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+            return h * 60 + m;
+        }
+
+        // Criterio unificado de duración en minutos (fallback a hora actual de Ecuador si falta hora_final)
+        export function calcularDuracionMinutosUnificada(horaInicio, horaFinal, fechaIso = "") {
+            const minInicio = horaAMinutos(horaInicio);
+            if (minInicio === null) return 0;
+
+            let minFin = horaAMinutos(horaFinal);
+            if (minFin === null) {
+                const hoyEc = obtenerFechaEcuadorISO(0);
+                if (!fechaIso || fechaIso === hoyEc) {
+                    minFin = obtenerMinutosActualesEcuador();
+                } else {
+                    return 0;
+                }
+            }
+
+            if (minFin < minInicio) {
+                minFin += 24 * 60;
+            }
+            return Math.max(0, minFin - minInicio);
+        }
+
+        function formatearDuracionTexto(minutos) {
+            if (!minutos || minutos <= 0) return "—";
+            const h = Math.floor(minutos / 60);
+            const m = minutos % 60;
+            if (h > 0) return `${h}h ${m}m`;
+            return `${m} min`;
+        }
+
+        function extraerInspectoresUnicos(row, campos, resumen) {
+            const candidatos = [];
+
+            const agregarCandidatos = (valor) => {
+                if (!valor) return;
+                if (Array.isArray(valor)) {
+                    valor.forEach(item => agregarCandidatos(item));
+                    return;
+                }
+                if (typeof valor === "object") {
+                    const posibleNombre = valor.nombre || valor.usuario || valor.inspector || valor.email || "";
+                    if (posibleNombre) agregarCandidatos(posibleNombre);
+                    return;
+                }
+                String(valor)
+                    .split(/\s*(?:\/|-|,|;|\||y)\s*/i)
+                    .map(s => s.trim().toUpperCase())
+                    .filter(Boolean)
+                    .forEach(nombre => candidatos.push(nombre));
+            };
+
+            agregarCandidatos(resumen.inspectoresParticipantes);
+            agregarCandidatos(resumen.inspectores);
+            agregarCandidatos(campos.inspectores);
+            agregarCandidatos(row.inspector_nombre);
+            agregarCandidatos(campos.inspector_nombre);
+
+            // Historial opcional de eventos/modificaciones si existiera en resumen o campos
+            const historial = Array.isArray(resumen.historial)
+                ? resumen.historial
+                : (Array.isArray(campos.historial) ? campos.historial : []);
+            historial.forEach(ev => {
+                if (ev && typeof ev === "object") {
+                    agregarCandidatos(ev.usuario || ev.inspector || ev.nombre);
+                }
+            });
+
+            const vistos = new Set();
+            const unicos = [];
+            for (const nombre of candidatos) {
+                if (!vistos.has(nombre)) {
+                    vistos.add(nombre);
+                    unicos.push(nombre);
+                }
+            }
+
+            return unicos.length > 0 ? unicos : ["INSPECTOR"];
+        }
+
+        function limpiarTextoCampo(valor, fallback = "—") {
+            if (valor === null || valor === undefined) return fallback;
+            const limpio = String(valor).trim().toUpperCase();
+            return limpio ? limpio : fallback;
+        }
+
+        function normalizarRegistroFila(row) {
+            const resumen = row.resumen || {};
+            const campos = resumen.campos || {};
+            const fechaIso = row.fecha_iso || "";
+            const fechaDisplay = row.fecha_embarque || (fechaIso ? fechaIso.split("-").reverse().join("/") : "—");
+            const estadoNormalizado = row.estado === "CERRADO" ? "Cerrado" : "En Proceso";
+
+            const inspectores = extraerInspectoresUnicos(row, campos, resumen);
+
+            const fotosRaw = Array.isArray(row.fotos_urls) && row.fotos_urls.length > 0
+                ? row.fotos_urls
+                : (Array.isArray(resumen.fotosSoporte) ? resumen.fotosSoporte : []);
+
+            const tipoCarga = limpiarTextoCampo(
+                row.tipo_carga || campos.tipo_carga || campos.tipo_embarque || resumen.tipoCarga,
+                "—"
+            );
+
+            const planta = limpiarTextoCampo(
+                row.planta || campos.planta || campos.origen_planta || campos.tipo_planta || resumen.planta,
+                "—"
+            );
+
+            return {
+                id: row.id,
+                numEmbarque: limpiarTextoCampo(row.codigo_embarque || campos.num_embarque, "SIN N°"),
+                fechaIso,
+                fechaDisplay,
+                horaInicio: limpiarTextoCampo(row.hora_inicio || campos.hora_inicio, "—"),
+                horaFinal: limpiarTextoCampo(row.hora_final || campos.hora_final, "—"),
+                estado: estadoNormalizado,
+                estadoAprobacion: limpiarTextoCampo(row.estado_aprobacion, "PENDIENTE"),
+                aprobadoPor: limpiarTextoCampo(row.aprobado_por || campos.firma_aprobado, ""),
+                contenedor: limpiarTextoCampo(row.contenedor || campos.num_contenedor, "—"),
+                cliente: limpiarTextoCampo(row.cliente || campos.cliente, "—"),
+                destino: limpiarTextoCampo(row.destino || campos.destino, "—"),
+                tipoCarga,
+                planta,
+                totalCajas: typeof resumen.totalGeneralCajas === "number" ? resumen.totalGeneralCajas : 0,
+                inspectores,
+                fotos: fotosRaw,
+                actualizadoEn: row.actualizado_en || row.creado_en || ""
+            };
+        }
+
+        window.aplicarAtajoFecha = function(tipo) {
+            const desdeEl = document.getElementById("filtroFechaDesde");
+            const hastaEl = document.getElementById("filtroFechaHasta");
+            const hoy = obtenerFechaEcuadorISO(0);
+
+            const botones = {
+                hoy: document.getElementById("btnAtajoHoy"),
+                semana: document.getElementById("btnAtajoSemana"),
+                mes: document.getElementById("btnAtajoMes"),
+                todos: document.getElementById("btnAtajoTodos")
+            };
+
+            Object.values(botones).forEach(btn => {
+                if (btn) btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition";
+            });
+            if (botones[tipo]) {
+                botones[tipo].className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white cursor-pointer transition";
+            }
+
+            if (tipo === "hoy") {
+                desdeEl.value = hoy;
+                hastaEl.value = hoy;
+            } else if (tipo === "semana") {
+                desdeEl.value = obtenerFechaEcuadorISO(-6);
+                hastaEl.value = hoy;
+            } else if (tipo === "mes") {
+                desdeEl.value = `${hoy.slice(0, 7)}-01`;
+                hastaEl.value = hoy;
+            } else {
+                desdeEl.value = "";
+                hastaEl.value = "";
+            }
+
+            paginaActual = 1;
+            renderizarRegistros();
+        };
+
+        window.cambiarFiltro = function() {
+            paginaActual = 1;
+            renderizarRegistros();
+        };
+
+        window.irAPagina = function(nuevaPagina) {
+            paginaActual = nuevaPagina;
+            renderizarRegistros();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        };
+
+        function construirPaginasVisibles(actual, total) {
+            if (total <= 7) {
+                return Array.from({ length: total }, (_, i) => i + 1);
+            }
+            const paginas = new Set([1, total, actual, actual - 1, actual + 1]);
+            const ordenadas = Array.from(paginas)
+                .filter(p => p >= 1 && p <= total)
+                .sort((a, b) => a - b);
+
+            const resultado = [];
+            for (let i = 0; i < ordenadas.length; i++) {
+                if (i > 0 && ordenadas[i] - ordenadas[i - 1] > 1) {
+                    resultado.push("...");
+                }
+                resultado.push(ordenadas[i]);
+            }
+            return resultado;
+        }
+
+        function renderizarPaginacion(totalFiltrados, totalPaginas) {
+            const nav = document.getElementById("barraPaginacion");
+            if (totalFiltrados === 0 || totalPaginas <= 1) {
+                nav.classList.add("hidden");
+                nav.innerHTML = "";
+                return;
+            }
+
+            const inicio = (paginaActual - 1) * REGISTROS_POR_PAGINA + 1;
+            const fin = Math.min(paginaActual * REGISTROS_POR_PAGINA, totalFiltrados);
+            const items = construirPaginasVisibles(paginaActual, totalPaginas);
+
+            const botonesNum = items.map(item => {
+                if (item === "...") {
+                    return `<span class="px-2 py-1 text-xs font-bold text-slate-400">...</span>`;
+                }
+                const activa = item === paginaActual;
+                const clase = activa
+                    ? "bg-sky-600 text-white border-sky-600"
+                    : "bg-white hover:bg-slate-100 text-slate-700 border-slate-300";
+                return `
+                    <button type="button" onclick="irAPagina(${item})"
+                        ${activa ? 'aria-current="page"' : ""}
+                        class="min-w-[34px] h-8 px-2.5 rounded-lg border text-xs font-extrabold transition cursor-pointer ${clase}">
+                        ${item}
+                    </button>
+                `;
+            }).join("");
+
+            nav.classList.remove("hidden");
+            nav.innerHTML = `
+                <div class="text-xs font-semibold text-slate-600">
+                    Mostrando <b>${inicio}–${fin}</b> de <b>${totalFiltrados}</b> (Página <b>${paginaActual}</b> de <b>${totalPaginas}</b>)
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" onclick="irAPagina(${paginaActual - 1})"
+                        ${paginaActual <= 1 ? "disabled" : ""}
+                        class="px-3 h-8 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none text-xs font-bold text-slate-700 transition cursor-pointer">
+                        &larr; Anterior
+                    </button>
+                    ${botonesNum}
+                    <button type="button" onclick="irAPagina(${paginaActual + 1})"
+                        ${paginaActual >= totalPaginas ? "disabled" : ""}
+                        class="px-3 h-8 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none text-xs font-bold text-slate-700 transition cursor-pointer">
+                        Siguiente &rarr;
+                    </button>
+                </div>
+            `;
+        }
+
+        window.renderizarRegistros = function() {
+            const desde = document.getElementById("filtroFechaDesde").value;
+            const hasta = document.getElementById("filtroFechaHasta").value;
+            const estadoSel = document.getElementById("filtroEstado").value;
+            const texto = document.getElementById("filtroTexto").value.trim().toUpperCase();
+            const contenedor = document.getElementById("contenedorRegistros");
+            const contador = document.getElementById("contadorResultados");
+
+            const filtrados = registrosCache.filter(reg => {
+                if (desde && reg.fechaIso && reg.fechaIso < desde) return false;
+                if (hasta && reg.fechaIso && reg.fechaIso > hasta) return false;
+                if (estadoSel !== "TODOS" && reg.estado !== estadoSel) return false;
+
+                if (texto) {
+                    const bolsa = [
+                        reg.numEmbarque,
+                        reg.contenedor,
+                        reg.cliente,
+                        reg.destino,
+                        reg.tipoCarga,
+                        reg.planta,
+                        reg.fechaDisplay,
+                        reg.inspectores.join(" - ")
+                    ].join(" ").toUpperCase();
+                    if (!bolsa.includes(texto)) return false;
+                }
+                return true;
+            });
+
+            contador.innerText = `${filtrados.length} ${filtrados.length === 1 ? "registro encontrado" : "registros encontrados"}`;
+
+            if (filtrados.length === 0) {
+                renderizarPaginacion(0, 0);
+                contenedor.innerHTML = `
+                    <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+                        No se encontraron inspecciones de embarque con los filtros seleccionados.
+                    </div>
+                `;
+                return;
+            }
+
+            const totalPaginas = Math.max(1, Math.ceil(filtrados.length / REGISTROS_POR_PAGINA));
+            if (paginaActual > totalPaginas) {
+                paginaActual = totalPaginas;
+            }
+
+            const inicioIdx = (paginaActual - 1) * REGISTROS_POR_PAGINA;
+            const paginaRegistros = filtrados.slice(inicioIdx, inicioIdx + REGISTROS_POR_PAGINA);
+
+            renderizarPaginacion(filtrados.length, totalPaginas);
+
+            contenedor.innerHTML = paginaRegistros.map(reg => {
+                const esCerrado = reg.estado === "Cerrado";
+                const horaInicioVal = reg.horaInicio && reg.horaInicio !== "—" ? reg.horaInicio : "";
+                const horaFinVal = reg.horaFinal && reg.horaFinal !== "—" ? reg.horaFinal : "";
+                const mins = calcularDuracionMinutosUnificada(horaInicioVal, horaFinVal, reg.fechaIso);
+                const duracionTxt = formatearDuracionTexto(mins);
+
+                const badgeEstado = esCerrado
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">Cerrado</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300">En Proceso</span>`;
+
+                const badgeAprob = reg.estadoAprobacion === "APROBADO"
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-indigo-100 text-indigo-800 border border-indigo-200">✓ Aprobado</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-slate-100 text-slate-600 border border-slate-200">Pendiente Aprobación</span>`;
+
+                const urlAccion = esCerrado
+                    ? `inspeccion_embarques.html?id=${encodeURIComponent(reg.id)}&modo=ver`
+                    : `inspeccion_embarques.html?id=${encodeURIComponent(reg.id)}&modo=editar`;
+
+                const textoBoton = esCerrado ? "Ver Reporte" : "Continuar Inspección";
+                const claseBoton = esCerrado
+                    ? "bg-slate-800 hover:bg-slate-900 text-white"
+                    : "bg-sky-600 hover:bg-sky-700 text-white";
+
+                const inspectoresTexto = reg.inspectores.join(" - ");
+
+                return `
+                    <article class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:border-sky-300 transition flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                        <div class="space-y-1.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-black text-slate-900">Embarque #${reg.numEmbarque}</span>
+                                ${badgeEstado}
+                                ${badgeAprob}
+                                <span class="text-xs font-bold text-slate-500">· ${reg.fechaDisplay}</span>
+                            </div>
+                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-1 text-xs text-slate-600 pt-1">
+                                <div><span class="font-bold text-slate-700">Contenedor:</span> ${reg.contenedor}</div>
+                                <div><span class="font-bold text-slate-700">Cliente:</span> ${reg.cliente}</div>
+                                <div><span class="font-bold text-slate-700">Destino:</span> ${reg.destino}</div>
+                                <div><span class="font-bold text-slate-700">Total Cajas:</span> <b class="text-sky-800">${reg.totalCajas.toLocaleString()}</b></div>
+                                <div><span class="font-bold text-slate-700">Tipo:</span> ${reg.tipoCarga}</div>
+                                <div><span class="font-bold text-slate-700">Planta:</span> ${reg.planta}</div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                                <span><b>Inspector(es):</b> ${inspectoresTexto}</span>
+                                <span><b>Hora Inicio:</b> ${reg.horaInicio}</span>
+                                <span><b>Hora Fin:</b> ${reg.horaFinal}</span>
+                                <span><b>Duración:</b> ${duracionTxt}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <button type="button" onclick="verFotosRegistro('${reg.id}')"
+                                class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-lg transition cursor-pointer">
+                                📷 Fotos (${reg.fotos.length})
+                            </button>
+                            <a href="${urlAccion}"
+                               class="px-4 py-2 ${claseBoton} text-xs font-extrabold rounded-lg transition text-center">
+                                ${textoBoton}
+                            </a>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+        };
+
+        async function resolverUrlFoto(foto) {
+            if (!foto) return "";
+            if (typeof foto === "string") {
+                if (foto.startsWith("http") || foto.startsWith("data:")) return foto;
+                const { data } = await supabase.storage.from(BUCKET_FOTOS).createSignedUrl(foto, 3600);
+                return data?.signedUrl || "";
+            }
+            if (foto.path) {
+                const { data, error } = await supabase.storage.from(BUCKET_FOTOS).createSignedUrl(foto.path, 3600);
+                if (!error && data?.signedUrl) return data.signedUrl;
+            }
+            return foto.url || foto.dataUrl || "";
+        }
+
+        window.verFotosRegistro = async function(registroId) {
+            const reg = registrosCache.find(r => r.id === registroId);
+            if (!reg) return;
+
+            const modal = document.getElementById("modalFotos");
+            const titulo = document.getElementById("tituloModalFotos");
+            const subtitulo = document.getElementById("subtituloModalFotos");
+            const cuerpo = document.getElementById("cuerpoModalFotos");
+
+            titulo.innerText = `Soporte Fotográfico — Embarque #${reg.numEmbarque}`;
+            subtitulo.innerText = `Contenedor: ${reg.contenedor} · Fecha: ${reg.fechaDisplay}`;
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+
+            if (!reg.fotos || reg.fotos.length === 0) {
+                cuerpo.innerHTML = `<p class="col-span-full text-center text-xs text-slate-500 py-8">Este embarque no tiene fotos adjuntas.</p>`;
+                return;
+            }
+
+            cuerpo.innerHTML = `<p class="col-span-full text-center text-xs text-slate-500 py-8">Cargando fotografías...</p>`;
+
+            const items = await Promise.all(
+                reg.fotos.map(async (f, idx) => {
+                    const src = await resolverUrlFoto(f);
+                    const nombre = typeof f === "string" ? `Evidencia ${idx + 1}` : (f.nombre || `Evidencia ${idx + 1}`);
+                    return { src, nombre };
+                })
+            );
+
+            cuerpo.innerHTML = items.map(item => `
+                <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50 flex flex-col">
+                    <div class="aspect-video bg-slate-900 flex items-center justify-center overflow-hidden">
+                        ${item.src
+                            ? `<img src="${item.src}" alt="${item.nombre}" class="w-full h-full object-contain">`
+                            : `<span class="text-xs text-slate-400">Imagen no disponible</span>`}
+                    </div>
+                    <div class="p-2.5 text-[11px] font-bold text-slate-700 truncate">${item.nombre}</div>
+                </div>
+            `).join("");
+        };
+
+        window.cerrarModalFotos = function() {
+            const modal = document.getElementById("modalFotos");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        };
+
+        async function cargarEmbarquesInspector() {
+            try {
+                const { data, error } = await supabase
+                    .from(TABLA_EMBARQUES)
+                    .select("*")
+                    .order("fecha_iso", { ascending: false })
+                    .order("actualizado_en", { ascending: false })
+                    .limit(250);
+
+                if (error) throw error;
+                registrosCache = (data || []).map(normalizarRegistroFila);
+                renderizarRegistros();
+            } catch (err) {
+                console.error("Error cargando embarques de inspector:", err);
+                document.getElementById("contenedorRegistros").innerHTML = `
+                    <div class="bg-red-50 border border-red-200 rounded-xl p-6 text-center text-xs font-bold text-red-700">
+                        Error al consultar los embarques en Supabase.
+                    </div>
+                `;
+            }
+        }
+
+        window.cerrarSesion = async function() {
+            if (canalRealtime) {
+                await supabase.removeChannel(canalRealtime);
+            }
+            await cerrarSesionUsuario("login.html");
+        };
+
+        (async () => {
+            perfilActual = await requerirSesionYRol({
+                rolesPermitidos: ["inspector"],
+                loginUrl: "login.html",
+                fallbackUrl: "selector_embarques_admin.html"
+            });
+            if (!perfilActual) return;
+
+            document.getElementById("nombreInspectorHeader").innerText = perfilActual.nombre;
+            aplicarAtajoFecha("hoy");
+            await cargarEmbarquesInspector();
+
+            canalRealtime = supabase
+                .channel("inspector-embarques-live")
+                .on(
+                    "postgres_changes",
+                    { event: "*", schema: "public", table: TABLA_EMBARQUES },
+                    () => cargarEmbarquesInspector()
+                )
+                .subscribe();
+        })();
+    </script>
+</body>
+</html>
