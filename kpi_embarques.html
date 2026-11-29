@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tablero de Control de Calidad — Embarques (KPIs) - Puertomar</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <style>
+        @media screen and (max-width: 768px) {
+            input, select, textarea {
+                font-size: 16px !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- BARRA SUPERIOR FIJA -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex justify-between items-center gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+                <a href="selector_embarques_admin.html" class="flex items-center gap-2 shrink-0">
+                    <img src="LOGO-HEADER-BLCK-PTM-1.webp" alt="Puertomar" class="h-8 sm:h-9 object-contain">
+                </a>
+                <span class="text-xs font-bold text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full uppercase tracking-wider hidden sm:inline truncate">
+                    Embarques • Tablero de KPIs y Exportación
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <a href="selector_embarques_admin.html" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition">
+                    &larr; Panel Admin
+                </a>
+                <div class="text-right hidden md:block">
+                    <p class="text-[10px] text-slate-400 uppercase font-bold">Administración</p>
+                    <p id="nombreAdminHeader" class="text-xs font-bold text-slate-800">Cargando...</p>
+                </div>
+                <button type="button" onclick="cerrarSesion()" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-lg transition cursor-pointer">
+                    Salir
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 space-y-5">
+
+        <!-- TÍTULO Y ACCIONES -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div>
+                <h1 class="text-lg sm:text-xl font-black text-slate-900 uppercase">
+                    Tablero de Control de Calidad — Embarques
+                </h1>
+                <p class="text-xs text-slate-500">
+                    Indicadores de conformidad, volúmenes de contenedores y cajas, tiempos de carga y exportación auditable (.xlsx).
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="consulta_embarques_admin.html"
+                   class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold rounded-lg transition">
+                    Control y Aprobación
+                </a>
+                <button type="button" id="btnExportarExcel" onclick="exportarExcelAuditable()"
+                    class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-lg shadow transition cursor-pointer">
+                    📊 Exportar Excel (.xlsx)
+                </button>
+            </div>
+        </div>
+
+        <!-- FILTROS DE ANÁLISIS -->
+        <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="btnKpiHoy" onclick="aplicarAtajoKpi('hoy')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white cursor-pointer transition">
+                        Hoy
+                    </button>
+                    <button type="button" id="btnKpiSemana" onclick="aplicarAtajoKpi('semana')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                        Últimos 7 días
+                    </button>
+                    <button type="button" id="btnKpiMes" onclick="aplicarAtajoKpi('mes')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                        Este mes
+                    </button>
+                    <button type="button" id="btnKpiTodos" onclick="aplicarAtajoKpi('todos')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                        Todos
+                    </button>
+                </div>
+                <span id="contadorKpiRegistros" class="text-xs font-bold text-slate-500">Cargando indicadores...</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Desde:</label>
+                    <input type="date" id="kpiFechaDesde" onchange="recalcularTableroKPI()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Hasta:</label>
+                    <input type="date" id="kpiFechaHasta" onchange="recalcularTableroKPI()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Estado:</label>
+                    <select id="kpiEstado" onchange="recalcularTableroKPI()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
+                        <option value="TODOS">Todos</option>
+                        <option value="Cerrado">Cerrado</option>
+                        <option value="En Proceso">En Proceso</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Bodega / Tipo:</label>
+                    <select id="kpiTipoEmbarque" onchange="recalcularTableroKPI()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
+                        <option value="TODOS">Todos</option>
+                        <option value="PM">Puertomar (PM)</option>
+                        <option value="Externa">Externa</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Tipo de Carga:</label>
+                    <select id="kpiTipoCarga" onchange="recalcularTableroKPI()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
+                        <option value="TODOS">Todos</option>
+                        <option value="Estiba">Estiba</option>
+                        <option value="Paletizado">Paletizado</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Buscar Cliente / Destino:</label>
+                    <input type="text" id="kpiTexto" oninput="recalcularTableroKPI()" placeholder="Ej. GUAYAQUIL, CLIENTE..."
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white uppercase">
+                </div>
+            </div>
+        </section>
+
+        <!-- TARJETAS KPI PRINCIPALES -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+                <p class="text-[11px] font-bold text-slate-400 uppercase">Total Embarques</p>
+                <p id="kpiTotalEmbarques" class="text-2xl font-black text-slate-900 mt-1">0</p>
+                <p id="kpiDetalleEstados" class="text-[11px] text-slate-500 mt-1">0 Cerrados · 0 En Proceso</p>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+                <p class="text-[11px] font-bold text-slate-400 uppercase">Total Cajas Embarcadas</p>
+                <p id="kpiTotalCajas" class="text-2xl font-black text-sky-700 mt-1">0</p>
+                <p id="kpiPromedioCajas" class="text-[11px] text-slate-500 mt-1">Promedio: 0 cajas/emb.</p>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+                <p class="text-[11px] font-bold text-slate-400 uppercase">Tasa de Conformidad</p>
+                <p id="kpiConformidad" class="text-2xl font-black text-emerald-700 mt-1">100.0%</p>
+                <p id="kpiSinNovedad" class="text-[11px] text-slate-500 mt-1">0 sin novedades</p>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+                <p class="text-[11px] font-bold text-slate-400 uppercase">Tiempo Promedio de Carga</p>
+                <p id="kpiTiempoPromedio" class="text-2xl font-black text-indigo-700 mt-1">—</p>
+                <p id="kpiTiempoDetalle" class="text-[11px] text-slate-500 mt-1">Criterio unificado (EC)</p>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs">
+                <p class="text-[11px] font-bold text-slate-400 uppercase">Aprobación Administrativa</p>
+                <p id="kpiAprobados" class="text-2xl font-black text-violet-700 mt-1">0</p>
+                <p id="kpiPendientesAprob" class="text-[11px] text-slate-500 mt-1">0 cerrados pendientes</p>
+            </div>
+        </section>
+
+        <!-- DESGLOSE POR DESTINO / CLIENTE Y NOVEDADES -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-black text-slate-800 uppercase">Volumen de Cajas por Destino</h2>
+                    <span class="text-[11px] text-slate-400 font-semibold">Top destinos</span>
+                </div>
+                <div id="desgloseDestinos" class="space-y-2 text-xs">
+                    <p class="text-slate-400 italic">Sin datos para mostrar.</p>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-xs font-black text-slate-800 uppercase">Incidencias / Novedades Detectadas</h2>
+                    <span class="text-[11px] text-slate-400 font-semibold">Checklist No Cumple</span>
+                </div>
+                <div id="desgloseNovedades" class="space-y-2 text-xs">
+                    <p class="text-slate-400 italic">Sin novedades registradas en el rango.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- TABLA DETALLADA DE REGISTROS FILTRADOS -->
+        <section class="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+                <h2 class="text-xs font-black text-slate-800 uppercase">Detalle de Embarques Filtrados</h2>
+                <span id="badgeExcelListo" class="text-[11px] font-bold text-emerald-700">Formato PM-MAN-APPCC-3-F19</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700 border-b border-slate-200 text-left">
+                            <th class="p-2.5 font-extrabold">Fecha</th>
+                            <th class="p-2.5 font-extrabold">N° Embarque</th>
+                            <th class="p-2.5 font-extrabold">Contenedor</th>
+                            <th class="p-2.5 font-extrabold">Cliente</th>
+                            <th class="p-2.5 font-extrabold">Destino</th>
+                            <th class="p-2.5 font-extrabold">Bodega</th>
+                            <th class="p-2.5 font-extrabold">Carga</th>
+                            <th class="p-2.5 font-extrabold text-right">Cajas</th>
+                            <th class="p-2.5 font-extrabold">Tiempo Carga</th>
+                            <th class="p-2.5 font-extrabold">Estado</th>
+                            <th class="p-2.5 font-extrabold">Aprobación</th>
+                        </tr>
+                    </thead>
+                    <tbody id="cuerpoTablaKpi" class="divide-y divide-slate-100">
+                        <tr>
+                            <td colspan="11" class="p-6 text-center text-slate-400">Cargando registros...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <script type="module">
+        import {
+            supabase,
+            formatearFechaEcuador,
+            requerirSesionYRol,
+            cerrarSesionUsuario
+        } from "./usuarios.js";
+
+        const TABLA_EMBARQUES = "embarques";
+        let registrosKpiCache = [];
+        let registrosFiltradosActuales = [];
+        let perfilActual = null;
+
+        function obtenerFechaEcuadorISO(offsetDias = 0) {
+            const base = new Date(Date.now() + offsetDias * 86400000);
+            const partes = new Intl.DateTimeFormat("en-CA", {
+                timeZone: "America/Guayaquil",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }).formatToParts(base);
+            const y = partes.find(p => p.type === "year")?.value || "2026";
+            const m = partes.find(p => p.type === "month")?.value || "01";
+            const d = partes.find(p => p.type === "day")?.value || "01";
+            return `${y}-${m}-${d}`;
+        }
+
+        function obtenerMinutosActualesEcuador() {
+            const partes = new Intl.DateTimeFormat("en-GB", {
+                timeZone: "America/Guayaquil",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false
+            }).formatToParts(new Date());
+            const hh = parseInt(partes.find(p => p.type === "hour")?.value || "0", 10);
+            const mm = parseInt(partes.find(p => p.type === "minute")?.value || "0", 10);
+            return hh * 60 + mm;
+        }
+
+        function horaAMinutos(horaStr) {
+            if (!horaStr || typeof horaStr !== "string") return null;
+            const partes = horaStr.trim().split(":");
+            if (partes.length < 2) return null;
+            const h = parseInt(partes[0], 10);
+            const m = parseInt(partes[1], 10);
+            if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+            return h * 60 + m;
+        }
+
+        // Criterio unificado con consulta_embarques_inspector.html y consulta_embarques_admin.html
+        function calcularDuracionMinutosUnificada(horaInicio, horaFinal, fechaIso = "") {
+            const minInicio = horaAMinutos(horaInicio);
+            if (minInicio === null) return 0;
+
+            let minFin = horaAMinutos(horaFinal);
+            if (minFin === null) {
+                const hoyEc = obtenerFechaEcuadorISO(0);
+                if (!fechaIso || fechaIso === hoyEc) {
+                    minFin = obtenerMinutosActualesEcuador();
+                } else {
+                    return 0;
+                }
+            }
+
+            if (minFin < minInicio) {
+                minFin += 24 * 60;
+            }
+            return Math.max(0, minFin - minInicio);
+        }
+
+        function formatearDuracionTexto(minutos) {
+            if (!minutos || minutos <= 0) return "—";
+            const h = Math.floor(minutos / 60);
+            const m = minutos % 60;
+            if (h > 0) return `${h}h ${m}m`;
+            return `${m} min`;
+        }
+
+        function calcularCajasDesdeProductos(productos) {
+            if (!Array.isArray(productos)) return 0;
+            let total = 0;
+            productos.forEach(p => {
+                (p.lotes || []).forEach(l => {
+                    (l.pallets || []).forEach(pal => {
+                        const cant = parseInt(pal.cajas, 10);
+                        if (!isNaN(cant) && cant > 0) total += cant;
+                    });
+                });
+            });
+            return total;
+        }
+
+        function normalizarFilaKpi(row) {
+            const resumen = row.resumen || {};
+            const campos = resumen.campos || {};
+            const fechaIso = row.fecha_iso || "";
+            const fechaDisplay = row.fecha_embarque || (fechaIso ? fechaIso.split("-").reverse().join("/") : formatearFechaEcuador(new Date()));
+            const estadoNormalizado = row.estado === "CERRADO" ? "Cerrado" : "En Proceso";
+
+            const cajasResumen = typeof resumen.totalGeneralCajas === "number" ? resumen.totalGeneralCajas : 0;
+            const totalCajas = cajasResumen > 0 ? cajasResumen : calcularCajasDesdeProductos(row.productos);
+
+            const novedadesArr = Array.isArray(row.novedades) ? row.novedades : [];
+            const inspectores = Array.isArray(resumen.inspectoresParticipantes) && resumen.inspectoresParticipantes.length > 0
+                ? resumen.inspectoresParticipantes.map(n => String(n).toUpperCase())
+                : (row.inspector_nombre ? [String(row.inspector_nombre).toUpperCase()] : ["INSPECTOR"]);
+
+            const tipoEmbarque = String(row.tipo_embarque || campos.tipo_embarque || "PM").toUpperCase();
+            const tipoCarga = String(row.tipo_carga || campos.tipo_carga || "ESTIBA").toUpperCase();
+            const viaTransporte = String(row.via_transporte || campos.via_transporte || "MARITIMO").toUpperCase();
+            const puntoCarga = String(row.punto_carga || campos.punto_carga || (tipoEmbarque === "PM" ? "PUERTOMAR" : tipoEmbarque)).toUpperCase();
+
+            return {
+                id: row.id,
+                codigoEmbarque: String(row.codigo_embarque || campos.num_embarque || "SIN N°").toUpperCase(),
+                fechaIso,
+                fechaDisplay,
+                horaInicio: row.hora_inicio || campos.hora_inicio || "",
+                horaFinal: row.hora_final || campos.hora_final || "",
+                estado: estadoNormalizado,
+                estadoAprobacion: String(row.estado_aprobacion || "PENDIENTE").toUpperCase(),
+                aprobadoPor: String(row.aprobado_por || campos.firma_aprobado || "").toUpperCase(),
+                tipoEmbarque,
+                tipoCarga,
+                viaTransporte,
+                puntoCarga,
+                cliente: String(row.cliente || campos.cliente || "SIN CLIENTE").toUpperCase(),
+                destino: String(row.destino || campos.destino || "SIN DESTINO").toUpperCase(),
+                contenedor: String(row.contenedor || campos.num_contenedor || "—").toUpperCase(),
+                sello: String(row.sello || campos.sellos_resumen || "").toUpperCase(),
+                inspectorNombre: String(row.inspector_nombre || inspectores.join(" / ")).toUpperCase(),
+                totalCajas,
+                novedades: novedadesArr,
+                duracionMin: calcularDuracionMinutosUnificada(
+                    row.hora_inicio || campos.hora_inicio || "",
+                    row.hora_final || campos.hora_final || "",
+                    fechaIso
+                ),
+                raw: row
+            };
+        }
+
+        window.aplicarAtajoKpi = function(tipo) {
+            const desdeEl = document.getElementById("kpiFechaDesde");
+            const hastaEl = document.getElementById("kpiFechaHasta");
+            const hoy = obtenerFechaEcuadorISO(0);
+
+            const botones = {
+                hoy: document.getElementById("btnKpiHoy"),
+                semana: document.getElementById("btnKpiSemana"),
+                mes: document.getElementById("btnKpiMes"),
+                todos: document.getElementById("btnKpiTodos")
+            };
+
+            Object.values(botones).forEach(btn => {
+                if (btn) btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition";
+            });
+            if (botones[tipo]) {
+                botones[tipo].className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white cursor-pointer transition";
+            }
+
+            if (tipo === "hoy") {
+                desdeEl.value = hoy;
+                hastaEl.value = hoy;
+            } else if (tipo === "semana") {
+                desdeEl.value = obtenerFechaEcuadorISO(-6);
+                hastaEl.value = hoy;
+            } else if (tipo === "mes") {
+                desdeEl.value = `${hoy.slice(0, 7)}-01`;
+                hastaEl.value = hoy;
+            } else {
+                desdeEl.value = "";
+                hastaEl.value = "";
+            }
+
+            recalcularTableroKPI();
+        };
+
+        window.recalcularTableroKPI = function() {
+            const desde = document.getElementById("kpiFechaDesde").value;
+            const hasta = document.getElementById("kpiFechaHasta").value;
+            const estadoSel = document.getElementById("kpiEstado").value;
+            const tipoEmbSel = document.getElementById("kpiTipoEmbarque").value.toUpperCase();
+            const tipoCargaSel = document.getElementById("kpiTipoCarga").value.toUpperCase();
+            const texto = document.getElementById("kpiTexto").value.trim().toUpperCase();
+
+            registrosFiltradosActuales = registrosKpiCache.filter(reg => {
+                if (desde && reg.fechaIso && reg.fechaIso < desde) return false;
+                if (hasta && reg.fechaIso && reg.fechaIso > hasta) return false;
+                if (estadoSel !== "TODOS" && reg.estado !== estadoSel) return false;
+                if (tipoEmbSel !== "TODOS" && reg.tipoEmbarque !== tipoEmbSel) return false;
+                if (tipoCargaSel !== "TODOS" && reg.tipoCarga !== tipoCargaSel) return false;
+
+                if (texto) {
+                    const bolsa = [
+                        reg.codigoEmbarque,
+                        reg.contenedor,
+                        reg.cliente,
+                        reg.destino,
+                        reg.inspectorNombre,
+                        reg.fechaDisplay
+                    ].join(" ").toUpperCase();
+                    if (!bolsa.includes(texto)) return false;
+                }
+                return true;
+            });
+
+            const totalEmb = registrosFiltradosActuales.length;
+            const cerrados = registrosFiltradosActuales.filter(r => r.estado === "Cerrado").length;
+            const enProceso = totalEmb - cerrados;
+
+            const totalCajas = registrosFiltradosActuales.reduce((acc, r) => acc + r.totalCajas, 0);
+            const promCajas = totalEmb > 0 ? Math.round(totalCajas / totalEmb) : 0;
+
+            const sinNovedad = registrosFiltradosActuales.filter(r => !r.novedades || r.novedades.length === 0).length;
+            const conformidadPct = totalEmb > 0 ? ((sinNovedad / totalEmb) * 100).toFixed(1) : "100.0";
+
+            const duracionesValidas = registrosFiltradosActuales.map(r => r.duracionMin).filter(m => m > 0);
+            const promDuracionMin = duracionesValidas.length > 0
+                ? Math.round(duracionesValidas.reduce((a, b) => a + b, 0) / duracionesValidas.length)
+                : 0;
+
+            const aprobados = registrosFiltradosActuales.filter(r => r.estadoAprobacion === "APROBADO").length;
+            const cerradosPendientes = registrosFiltradosActuales.filter(
+                r => r.estado === "Cerrado" && r.estadoAprobacion !== "APROBADO"
+            ).length;
+
+            document.getElementById("contadorKpiRegistros").innerText =
+                `${totalEmb} ${totalEmb === 1 ? "embarque analizado" : "embarques analizados"}`;
+            document.getElementById("kpiTotalEmbarques").innerText = totalEmb.toLocaleString();
+            document.getElementById("kpiDetalleEstados").innerText =
+                `${cerrados} Cerrados · ${enProceso} En Proceso`;
+            document.getElementById("kpiTotalCajas").innerText = totalCajas.toLocaleString();
+            document.getElementById("kpiPromedioCajas").innerText =
+                `Promedio: ${promCajas.toLocaleString()} cajas/emb.`;
+            document.getElementById("kpiConformidad").innerText = `${conformidadPct}%`;
+            document.getElementById("kpiSinNovedad").innerText =
+                `${sinNovedad} de ${totalEmb} sin novedades`;
+            document.getElementById("kpiTiempoPromedio").innerText =
+                promDuracionMin > 0 ? formatearDuracionTexto(promDuracionMin) : "—";
+            document.getElementById("kpiTiempoDetalle").innerText =
+                `${duracionesValidas.length} con registro horario`;
+            document.getElementById("kpiAprobados").innerText = aprobados.toLocaleString();
+            document.getElementById("kpiPendientesAprob").innerText =
+                `${cerradosPendientes} cerrados pendientes`;
+
+            renderDesgloseDestinos();
+            renderDesgloseNovedades();
+            renderTablaKpi();
+        };
+
+        function renderDesgloseDestinos() {
+            const cont = document.getElementById("desgloseDestinos");
+            if (registrosFiltradosActuales.length === 0) {
+                cont.innerHTML = `<p class="text-slate-400 italic">Sin datos para mostrar.</p>`;
+                return;
+            }
+
+            const mapaDestinos = new Map();
+            registrosFiltradosActuales.forEach(reg => {
+                const actual = mapaDestinos.get(reg.destino) || { cajas: 0, embarques: 0 };
+                actual.cajas += reg.totalCajas;
+                actual.embarques += 1;
+                mapaDestinos.set(reg.destino, actual);
+            });
+
+            const top = Array.from(mapaDestinos.entries())
+                .sort((a, b) => b[1].cajas - a[1].cajas)
+                .slice(0, 6);
+
+            const maxCajas = Math.max(...top.map(([, v]) => v.cajas), 1);
+
+            cont.innerHTML = top.map(([destino, info]) => {
+                const pct = Math.max(6, Math.round((info.cajas / maxCajas) * 100));
+                return `
+                    <div class="space-y-1">
+                        <div class="flex justify-between font-bold text-slate-700">
+                            <span class="truncate">${destino}</span>
+                            <span>${info.cajas.toLocaleString()} cajas (${info.embarques})</span>
+                        </div>
+                        <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                            <div class="bg-sky-600 h-full rounded-full" style="width:${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        function renderDesgloseNovedades() {
+            const cont = document.getElementById("desgloseNovedades");
+            const conteoNov = new Map();
+
+            registrosFiltradosActuales.forEach(reg => {
+                (reg.novedades || []).forEach(nov => {
+                    const etiqueta = typeof nov === "string"
+                        ? nov.toUpperCase()
+                        : String(nov.item || nov.aspecto || "NOVEDAD").toUpperCase();
+                    conteoNov.set(etiqueta, (conteoNov.get(etiqueta) || 0) + 1);
+                });
+            });
+
+            if (conteoNov.size === 0) {
+                cont.innerHTML = `<p class="text-emerald-700 font-semibold">✓ Sin novedades registradas en los embarques filtrados.</p>`;
+                return;
+            }
+
+            const ordenadas = Array.from(conteoNov.entries()).sort((a, b) => b[1] - a[1]);
+            cont.innerHTML = ordenadas.map(([item, cant]) => `
+                <div class="flex items-center justify-between bg-red-50/70 border border-red-200 rounded-lg px-3 py-2">
+                    <span class="font-bold text-red-900">${item}</span>
+                    <span class="px-2 py-0.5 bg-red-600 text-white rounded-full text-[11px] font-extrabold">${cant}</span>
+                </div>
+            `).join("");
+        }
+
+        function renderTablaKpi() {
+            const tbody = document.getElementById("cuerpoTablaKpi");
+            if (registrosFiltradosActuales.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="11" class="p-6 text-center text-slate-400">No hay registros para el filtro actual.</td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = registrosFiltradosActuales.map(reg => {
+                const estadoBadge = reg.estado === "Cerrado"
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">Cerrado</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">En Proceso</span>`;
+
+                const aprobBadge = reg.estadoAprobacion === "APROBADO"
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 text-indigo-800">Aprobado</span>`
+                    : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 text-slate-600">Pendiente</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-2.5 font-semibold whitespace-nowrap">${reg.fechaDisplay}</td>
+                        <td class="p-2.5 font-extrabold text-slate-900 whitespace-nowrap">${reg.codigoEmbarque}</td>
+                        <td class="p-2.5 whitespace-nowrap">${reg.contenedor}</td>
+                        <td class="p-2.5">${reg.cliente}</td>
+                        <td class="p-2.5">${reg.destino}</td>
+                        <td class="p-2.5 whitespace-nowrap">${reg.tipoEmbarque}</td>
+                        <td class="p-2.5 whitespace-nowrap">${reg.tipoCarga}</td>
+                        <td class="p-2.5 text-right font-extrabold text-sky-800 whitespace-nowrap">${reg.totalCajas.toLocaleString()}</td>
+                        <td class="p-2.5 whitespace-nowrap">${formatearDuracionTexto(reg.duracionMin)}</td>
+                        <td class="p-2.5 whitespace-nowrap">${estadoBadge}</td>
+                        <td class="p-2.5 whitespace-nowrap">${aprobBadge}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        async function obtenerLogoBase64() {
+            try {
+                const resp = await fetch("LOGO-HEADER-BLCK-PTM-1.webp");
+                if (!resp.ok) return null;
+                const blob = await resp.blob();
+                return await new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        const res = String(reader.result || "");
+                        const base64 = res.includes(",") ? res.split(",")[1] : null;
+                        resolve(base64);
+                    };
+                    reader.onerror = () => resolve(null);
+                    reader.readAsDataURL(blob);
+                });
+            } catch (_) {
+                return null;
+            }
+        }
+
+        async function incrustarLogoEnXlsx(wboutArrayBuffer, logoBase64) {
+            if (!logoBase64 || typeof JSZip === "undefined") {
+                return new Blob([wboutArrayBuffer], {
+                    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                });
+            }
+
+            try {
+                const zip = await JSZip.loadAsync(wboutArrayBuffer);
+                const binStr = atob(logoBase64);
+                const bytes = new Uint8Array(binStr.length);
+                for (let i = 0; i < binStr.length; i++) {
+                    bytes[i] = binStr.charCodeAt(i);
+                }
+
+                zip.file("xl/media/image1.png", bytes);
+
+                zip.file(
+                    "xl/drawings/drawing1.xml",
+                    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <xdr:oneCellAnchor>
+    <xdr:from>
+      <xdr:col>0</xdr:col>
+      <xdr:colOff>60000</xdr:colOff>
+      <xdr:row>0</xdr:row>
+      <xdr:rowOff>60000</xdr:rowOff>
+    </xdr:from>
+    <xdr:ext cx="1450000" cy="480000"/>
+    <xdr:pic>
+      <xdr:nvPicPr>
+        <xdr:cNvPr id="2" name="Logo Puertomar"/>
+        <xdr:cNvPicPr/>
+      </xdr:nvPicPr>
+      <xdr:blipFill>
+        <a:blip r:embed="rId1"/>
+        <a:stretch><a:fillRect/></a:stretch>
+      </xdr:blipFill>
+      <xdr:spPr>
+        <a:xfrm>
+          <a:off x="0" y="0"/>
+          <a:ext cx="1450000" cy="480000"/>
+        </a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+      </xdr:spPr>
+    </xdr:pic>
+    <xdr:clientData/>
+  </xdr:oneCellAnchor>
+</xdr:wsDr>`
+                );
+
+                zip.file(
+                    "xl/drawings/_rels/drawing1.xml.rels",
+                    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/>
+</Relationships>`
+                );
+
+                let sheetRelsXml = await zip.file("xl/worksheets/_rels/sheet1.xml.rels")?.async("string");
+                if (!sheetRelsXml) {
+                    sheetRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>
+</Relationships>`;
+                } else if (!sheetRelsXml.includes("drawing1.xml")) {
+                    sheetRelsXml = sheetRelsXml.replace(
+                        "</Relationships>",
+                        `<Relationship Id="rIdDrawing1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`
+                    );
+                }
+                zip.file("xl/worksheets/_rels/sheet1.xml.rels", sheetRelsXml);
+
+                let sheet1Xml = await zip.file("xl/worksheets/sheet1.xml")?.async("string");
+                if (sheet1Xml && !sheet1Xml.includes("<drawing ")) {
+                    const relId = sheetRelsXml.includes('Id="rIdDrawing1"') ? "rIdDrawing1" : "rId1";
+                    sheet1Xml = sheet1Xml.replace(
+                        "</worksheet>",
+                        `<drawing r:id="${relId}"/></worksheet>`
+                    );
+                    zip.file("xl/worksheets/sheet1.xml", sheet1Xml);
+                }
+
+                let ctXml = await zip.file("[Content_Types].xml")?.async("string");
+                if (ctXml) {
+                    if (!ctXml.includes('Extension="png"')) {
+                        ctXml = ctXml.replace("</Types>", `<Default Extension="png" ContentType="image/png"/></Types>`);
+                    }
+                    if (!ctXml.includes("/xl/drawings/drawing1.xml")) {
+                        ctXml = ctXml.replace(
+                            "</Types>",
+                            `<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`
+                        );
+                    }
+                    zip.file("[Content_Types].xml", ctXml);
+                }
+
+                const finalBuf = await zip.generateAsync({ type: "arraybuffer" });
+                return new Blob([finalBuf], {
+                    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                });
+            } catch (err) {
+                console.warn("No se pudo incrustar logo vía JSZip, exportando libro estándar:", err);
+                return new Blob([wboutArrayBuffer], {
+                    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                });
+            }
+        }
+
+        window.exportarExcelAuditable = async function() {
+            if (typeof XLSX === "undefined") {
+                alert("No se cargó la librería de exportación a Excel.");
+                return;
+            }
+
+            const btn = document.getElementById("btnExportarExcel");
+            btn.disabled = true;
+            const textoOriginal = btn.innerText;
+            btn.innerText = "Generando .xlsx...";
+
+            try {
+                const fechaHoyEc = formatearFechaEcuador(new Date());
+                const usuarioExporta = String(perfilActual?.nombre || "ADMINISTRACIÓN").toUpperCase();
+
+                const filasDatos = registrosFiltradosActuales.map((reg, idx) => [
+                    idx + 1,
+                    reg.fechaDisplay,
+                    reg.codigoEmbarque,
+                    reg.contenedor,
+                    reg.sello || "—",
+                    reg.cliente,
+                    reg.destino,
+                    reg.viaTransporte,
+                    reg.puntoCarga,
+                    reg.tipoCarga,
+                    reg.horaInicio || "—",
+                    reg.horaFinal || "—",
+                    formatearDuracionTexto(reg.duracionMin),
+                    reg.totalCajas,
+                    reg.estado.toUpperCase(),
+                    reg.estadoAprobacion,
+                    reg.aprobadoPor || "—",
+                    reg.inspectorNombre
+                ]);
+
+                const totalCajasExport = registrosFiltradosActuales.reduce((a, b) => a + b.totalCajas, 0);
+
+                const aoa = [
+                    ["PUERTOMAR S.A.", "SISTEMA INTEGRADO DE GESTIÓN DE CALIDAD", "CÓDIGO: PM-MAN-APPCC-3-F19"],
+                    ["REPORTE DE INSPECCIÓN Y KPI DE EMBARQUES DE PRODUCTO TERMINADO", "", `FECHA EMISIÓN: ${fechaHoyEc}`],
+                    [`GENERADO POR: ${usuarioExporta}`, `TOTAL REGISTROS: ${filasDatos.length}`, `TOTAL CAJAS: ${totalCajasExport}`],
+                    [],
+                    [
+                        "ITEM",
+                        "FECHA",
+                        "N° EMBARQUE",
+                        "CONTENEDOR",
+                        "SELLOS",
+                        "CLIENTE",
+                        "DESTINO",
+                        "VÍA TRANSPORTE",
+                        "PUNTO CARGA",
+                        "TIPO CARGA",
+                        "HORA INICIO",
+                        "HORA FINAL",
+                        "DURACIÓN",
+                        "TOTAL CAJAS",
+                        "ESTADO",
+                        "APROBACIÓN",
+                        "APROBADO POR",
+                        "INSPECTOR(ES)"
+                    ],
+                    ...filasDatos
+                ];
+
+                const ws = XLSX.utils.aoa_to_sheet(aoa);
+                ws["!cols"] = [
+                    { wch: 7 }, { wch: 13 }, { wch: 16 }, { wch: 18 }, { wch: 24 },
+                    { wch: 24 }, { wch: 20 }, { wch: 15 }, { wch: 16 }, { wch: 14 },
+                    { wch: 12 }, { wch: 12 }, { wch: 13 }, { wch: 14 }, { wch: 14 },
+                    { wch: 15 }, { wch: 24 }, { wch: 28 }
+                ];
+
+                const borderThin = {
+                    top: { style: "thin", color: { rgb: "CBD5E1" } },
+                    bottom: { style: "thin", color: { rgb: "CBD5E1" } },
+                    left: { style: "thin", color: { rgb: "CBD5E1" } },
+                    right: { style: "thin", color: { rgb: "CBD5E1" } }
+                };
+
+                const totalCols = aoa[4].length;
+                for (let c = 0; c < totalCols; c++) {
+                    const cellRef = XLSX.utils.encode_cell({ r: 4, c });
+                    if (ws[cellRef]) {
+                        ws[cellRef].s = {
+                            font: { bold: true, color: { rgb: "FFFFFF" }, sz: 10 },
+                            fill: { fgColor: { rgb: "0F172A" } },
+                            alignment: { horizontal: "center", vertical: "center", wrapText: true },
+                            border: borderThin
+                        };
+                    }
+                }
+
+                for (let r = 5; r < aoa.length; r++) {
+                    for (let c = 0; c < totalCols; c++) {
+                        const ref = XLSX.utils.encode_cell({ r, c });
+                        if (ws[ref]) {
+                            ws[ref].s = {
+                                font: { sz: 10, color: { rgb: "1E293B" }, bold: c === 13 },
+                                alignment: {
+                                    horizontal: c === 13 ? "right" : (c <= 2 || (c >= 10 && c <= 15) ? "center" : "left"),
+                                    vertical: "center"
+                                },
+                                border: borderThin
+                            };
+                        }
+                    }
+                }
+
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, "PM-MAN-APPCC-3-F19");
+
+                const wbout = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+                const logoBase64 = await obtenerLogoBase64();
+                const blobFinal = await incrustarLogoEnXlsx(wbout, logoBase64);
+
+                const url = URL.createObjectURL(blobFinal);
+                const a = document.createElement("a");
+                const fechaArchivo = fechaHoyEc.replaceAll("/", "-");
+                a.href = url;
+                a.download = `PM-MAN-APPCC-3-F19_EMBARQUES_${fechaArchivo}.xlsx`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 4000);
+            } catch (err) {
+                console.error("Error exportando Excel:", err);
+                alert("Ocurrió un error al generar el archivo Excel.");
+            } finally {
+                btn.disabled = false;
+                btn.innerText = textoOriginal;
+            }
+        };
+
+        async function cargarDatosKpiDesdeSupabase() {
+            try {
+                const { data, error } = await supabase
+                    .from(TABLA_EMBARQUES)
+                    .select("*")
+                    .order("fecha_iso", { ascending: false })
+                    .order("actualizado_en", { ascending: false })
+                    .limit(1000);
+
+                if (error) throw error;
+                registrosKpiCache = (data || []).map(normalizarFilaKpi);
+                recalcularTableroKPI();
+            } catch (err) {
+                console.error("Error consultando KPIs en Supabase:", err);
+                document.getElementById("cuerpoTablaKpi").innerHTML = `
+                    <tr>
+                        <td colspan="11" class="p-6 text-center text-red-600 font-bold">
+                            Error al consultar los embarques en Supabase.
+                        </td>
+                    </tr>
+                `;
+            }
+        }
+
+        window.cerrarSesion = async function() {
+            await cerrarSesionUsuario("login.html");
+        };
+
+        (async () => {
+            perfilActual = await requerirSesionYRol({
+                rolesPermitidos: ["admin"],
+                loginUrl: "login.html",
+                fallbackUrl: "consulta_embarques_inspector.html"
+            });
+            if (!perfilActual) return;
+
+            document.getElementById("nombreAdminHeader").innerText = perfilActual.nombre;
+            aplicarAtajoKpi("hoy");
+            await cargarDatosKpiDesdeSupabase();
+        })();
+    </script>
+</body>
+</html>
