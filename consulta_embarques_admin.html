@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Control y Aprobación de Embarques - Puertomar</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+    <style>
+        @media screen and (max-width: 768px) {
+            input, select, textarea {
+                font-size: 16px !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- BARRA SUPERIOR FIJA -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex justify-between items-center gap-2">
+            <div class="flex items-center gap-3 min-w-0">
+                <a href="selector_embarques_admin.html" class="flex items-center gap-2 shrink-0">
+                    <img src="LOGO-HEADER-BLCK-PTM-1.webp" alt="Puertomar" class="h-8 sm:h-9 object-contain">
+                </a>
+                <span class="text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-2.5 py-1 rounded-full uppercase tracking-wider hidden sm:inline truncate">
+                    Embarques • Supervisión y Aprobación
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+                <a href="selector_embarques_admin.html" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition">
+                    &larr; Panel Admin
+                </a>
+                <div class="text-right hidden md:block">
+                    <p class="text-[10px] text-slate-400 uppercase font-bold">Administración</p>
+                    <p id="nombreAdminHeader" class="text-xs font-bold text-slate-800">Cargando...</p>
+                </div>
+                <button type="button" onclick="cerrarSesion()" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-lg transition cursor-pointer">
+                    Salir
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 space-y-4">
+
+        <!-- CABECERA -->
+        <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <h1 class="text-lg sm:text-xl font-black text-slate-900 uppercase">
+                    Control y Aprobación de Embarques
+                </h1>
+                <p class="text-xs text-slate-500">
+                    Supervisa contenedores, aprueba embarques cerrados, descarga reportes auditables o elimina registros.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="kpi_embarques.html"
+                   class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-lg shadow transition">
+                    Ver KPIs
+                </a>
+            </div>
+        </div>
+
+        <!-- CASILLAS DE RESUMEN SOLO VISUALIZACIÓN (NO INTERACTIVAS): FILTROS VS HISTÓRICOS -->
+        <section aria-label="Resumen de puntos de inspección" class="flex flex-col lg:flex-row lg:items-start justify-between gap-4 select-none">
+            <div class="space-y-1.5">
+                <p class="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    Según filtros aplicados
+                </p>
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3">
+                    <div class="w-36 sm:w-40 rounded-2xl border-2 border-amber-400 bg-amber-50/80 px-4 py-3 text-center shadow-2xs">
+                        <p class="text-[11px] font-black uppercase tracking-wide text-amber-900">Por Aprobar</p>
+                        <p id="kpiPorAprobar" class="text-2xl font-black text-amber-800 mt-1">0</p>
+                    </div>
+                    <div class="w-36 sm:w-40 rounded-2xl border-2 border-emerald-400 bg-emerald-50/80 px-4 py-3 text-center shadow-2xs">
+                        <p class="text-[11px] font-black uppercase tracking-wide text-emerald-900">Aprobados</p>
+                        <p id="kpiAprobados" class="text-2xl font-black text-emerald-800 mt-1">0</p>
+                    </div>
+                    <div class="w-36 sm:w-40 rounded-2xl border-2 border-slate-300 bg-white px-4 py-3 text-center shadow-2xs">
+                        <p class="text-[11px] font-black uppercase tracking-wide text-slate-700">En Proceso</p>
+                        <p id="kpiEnProceso" class="text-2xl font-black text-slate-900 mt-1">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="space-y-1.5">
+                <p class="text-[10px] font-black uppercase tracking-wider text-slate-500">
+                    Estados históricos (Todos los registros)
+                </p>
+                <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3">
+                    <div class="w-36 sm:w-40 rounded-2xl border-2 border-amber-400 bg-amber-50/80 px-4 py-3 text-center shadow-2xs">
+                        <p class="text-[11px] font-black uppercase tracking-wide text-amber-900">Por Aprobar</p>
+                        <p id="kpiHistPorAprobar" class="text-2xl font-black text-amber-800 mt-1">0</p>
+                    </div>
+                    <div class="w-36 sm:w-40 rounded-2xl border-2 border-emerald-400 bg-emerald-50/80 px-4 py-3 text-center shadow-2xs">
+                        <p class="text-[11px] font-black uppercase tracking-wide text-emerald-900">Aprobados</p>
+                        <p id="kpiHistAprobados" class="text-2xl font-black text-emerald-800 mt-1">0</p>
+                    </div>
+                    <div class="w-36 sm:w-40 rounded-2xl border-2 border-slate-300 bg-white px-4 py-3 text-center shadow-2xs">
+                        <p class="text-[11px] font-black uppercase tracking-wide text-slate-700">En Proceso</p>
+                        <p id="kpiHistEnProceso" class="text-2xl font-black text-slate-900 mt-1">0</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FILTROS -->
+        <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" id="btnAtajoHoy" onclick="aplicarAtajoFecha('hoy')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white cursor-pointer transition">
+                        Hoy
+                    </button>
+                    <button type="button" id="btnAtajoSemana" onclick="aplicarAtajoFecha('semana')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                        Últimos 7 días
+                    </button>
+                    <button type="button" id="btnAtajoMes" onclick="aplicarAtajoFecha('mes')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                        Este mes
+                    </button>
+                    <button type="button" id="btnAtajoTodos" onclick="aplicarAtajoFecha('todos')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                        Todos
+                    </button>
+                </div>
+                <span id="contadorResultados" class="text-xs font-bold text-slate-500">Cargando registros...</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 text-xs">
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Desde:</label>
+                    <input type="date" id="filtroFechaDesde" onchange="cambiarFiltro()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Hasta:</label>
+                    <input type="date" id="filtroFechaHasta" onchange="cambiarFiltro()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Estado:</label>
+                    <select id="filtroEstado" onchange="cambiarFiltro()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
+                        <option value="TODOS">Todos</option>
+                        <option value="En Proceso">En Proceso</option>
+                        <option value="Cerrado">Cerrado</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block font-bold text-slate-600 mb-1">Aprobación:</label>
+                    <select id="filtroAprobacion" onchange="cambiarFiltro()"
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
+                        <option value="TODOS">Todos</option>
+                        <option value="PENDIENTE">Pendiente</option>
+                        <option value="APROBADO">Aprobado</option>
+                    </select>
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="block font-bold text-slate-600 mb-1">Buscar (N° Embarque, Contenedor, Cliente, Destino, Inspector):</label>
+                    <input type="text" id="filtroTexto" oninput="cambiarFiltro()" placeholder="Escriba para filtrar..."
+                        class="w-full border border-slate-300 rounded-lg p-2 bg-white uppercase">
+                </div>
+            </div>
+        </section>
+
+        <!-- LISTADO DE REGISTROS (10 POR PÁGINA) -->
+        <section id="contenedorRegistros" class="space-y-3">
+            <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+                Consultando registros en Supabase...
+            </div>
+        </section>
+
+        <!-- BARRA DE PAGINACIÓN -->
+        <section id="barraPaginacion" class="hidden bg-white rounded-2xl border border-slate-200 px-4 py-3 shadow-2xs flex flex-col sm:flex-row items-center justify-between gap-3"></section>
+
+    </main>
+
+    <!-- MODAL CONFIRMACIÓN -->
+    <div id="modalConfirmacion" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
+        <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full p-5 space-y-4">
+            <h3 id="modalTitulo" class="text-sm font-extrabold text-slate-900 uppercase">Confirmar acción</h3>
+            <p id="modalMensaje" class="text-xs text-slate-600 leading-relaxed"></p>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" onclick="cerrarModalConfirmacion()"
+                    class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg cursor-pointer">
+                    Cancelar
+                </button>
+                <button type="button" id="btnConfirmarAccion"
+                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg cursor-pointer">
+                    Confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import {
+            supabase,
+            BUCKET_FOTOS,
+            requerirSesionYRol,
+            cerrarSesionUsuario
+        } from "./usuarios.js";
+
+        const TABLA_EMBARQUES = "embarques";
+        const TABLA_AUDITORIA = "auditoria_embarques";
+        const REGISTROS_POR_PAGINA = 10;
+
+        let registrosCache = [];
+        let paginaActual = 1;
+        let perfilActual = null;
+        let canalRealtime = null;
+        let accionPendiente = null;
+
+        function obtenerFechaEcuadorISO(offsetDias = 0) {
+            const base = new Date(Date.now() + offsetDias * 86400000);
+            const partes = new Intl.DateTimeFormat("en-CA", {
+                timeZone: "America/Guayaquil",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }).formatToParts(base);
+            const y = partes.find(p => p.type === "year")?.value || "2026";
+            const m = partes.find(p => p.type === "month")?.value || "01";
+            const d = partes.find(p => p.type === "day")?.value || "01";
+            return `${y}-${m}-${d}`;
+        }
+
+        function formatearFechaHoraEcuadorDesdeISO(isoString) {
+            if (!isoString) return "";
+            const fecha = new Date(isoString);
+            if (isNaN(fecha.getTime())) return String(isoString);
+            const partes = new Intl.DateTimeFormat("es-EC", {
+                timeZone: "America/Guayaquil",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false
+            }).formatToParts(fecha);
+            const get = (t) => partes.find(p => p.type === t)?.value || "00";
+            return `${get("day")}/${get("month")}/${get("year")} ${get("hour")}:${get("minute")}`;
+        }
+
+        function obtenerMinutosActualesEcuador() {
+            const partes = new Intl.DateTimeFormat("en-GB", {
+                timeZone: "America/Guayaquil",
+                hour: "2-digit",
+                minute: "2-digit",
+                hour12: false
+            }).formatToParts(new Date());
+            const hh = parseInt(partes.find(p => p.type === "hour")?.value || "0", 10);
+            const mm = parseInt(partes.find(p => p.type === "minute")?.value || "0", 10);
+            return hh * 60 + mm;
+        }
+
+        function horaAMinutos(horaStr) {
+            if (!horaStr || typeof horaStr !== "string") return null;
+            const partes = horaStr.trim().split(":");
+            if (partes.length < 2) return null;
+            const h = parseInt(partes[0], 10);
+            const m = parseInt(partes[1], 10);
+            if (isNaN(h) || isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) return null;
+            return h * 60 + m;
+        }
+
+        export function calcularDuracionMinutosUnificada(horaInicio, horaFinal, fechaIso = "") {
+            const minInicio = horaAMinutos(horaInicio);
+            if (minInicio === null) return 0;
+
+            let minFin = horaAMinutos(horaFinal);
+            if (minFin === null) {
+                const hoyEc = obtenerFechaEcuadorISO(0);
+                if (!fechaIso || fechaIso === hoyEc) {
+                    minFin = obtenerMinutosActualesEcuador();
+                } else {
+                    return 0;
+                }
+            }
+
+            if (minFin < minInicio) {
+                minFin += 24 * 60;
+            }
+            return Math.max(0, minFin - minInicio);
+        }
+
+        function formatearDuracionTexto(minutos) {
+            if (!minutos || minutos <= 0) return "—";
+            const h = Math.floor(minutos / 60);
+            const m = minutos % 60;
+            if (h > 0) return `${h}h ${m}m`;
+            return `${m} min`;
+        }
+
+        function formatearTipoCarga(rawTipo) {
+            const v = String(rawTipo || "").trim().toUpperCase();
+            if (!v) return "—";
+            if (v.includes("PALET")) return "PALETIZADO";
+            if (v.includes("ESTIB")) return "ESTIBA";
+            return v;
+        }
+
+        function formatearPlanta(rawPlanta, rawPuntoCarga) {
+            const v = String(rawPlanta || rawPuntoCarga || "").trim().toUpperCase();
+            if (!v) return "—";
+            if (v === "PM" || v.includes("PUERTOMAR")) return "PUERTOMAR";
+            if (v.includes("EXTERN")) return "EXTERNA";
+            return v;
+        }
+
+        function normalizarRegistroFila(row) {
+            const resumen = row.resumen || {};
+            const campos = resumen.campos || {};
+            const fechaIso = row.fecha_iso || "";
+            const fechaDisplay = row.fecha_embarque || (fechaIso ? fechaIso.split("-").reverse().join("/") : "—");
+            const estadoNormalizado = row.estado === "CERRADO" ? "Cerrado" : "En Proceso";
+
+            const inspectores = Array.isArray(resumen.inspectoresParticipantes) && resumen.inspectoresParticipantes.length > 0
+                ? resumen.inspectoresParticipantes.map(n => String(n).toUpperCase())
+                : (row.inspector_nombre ? [String(row.inspector_nombre).toUpperCase()] : ["INSPECTOR"]);
+
+            const fotosRaw = Array.isArray(row.fotos_urls) && row.fotos_urls.length > 0
+                ? row.fotos_urls
+                : (Array.isArray(resumen.fotosSoporte) ? resumen.fotosSoporte : []);
+
+            const aprobadoEnRaw = row.aprobado_en || campos.aprobado_en || "";
+            const aprobadoEnTexto = formatearFechaHoraEcuadorDesdeISO(aprobadoEnRaw);
+
+            return {
+                id: row.id,
+                codigoAuditoria: String(row.codigo_auditoria || "").toUpperCase(),
+                numEmbarque: String(row.codigo_embarque || campos.num_embarque || "SIN N°").toUpperCase(),
+                fechaIso,
+                fechaDisplay,
+                horaInicio: row.hora_inicio || campos.hora_inicio || "",
+                horaFinal: row.hora_final || campos.hora_final || "",
+                estado: estadoNormalizado,
+                estadoAprobacion: String(row.estado_aprobacion || "PENDIENTE").toUpperCase(),
+                aprobadoPor: String(row.aprobado_por || campos.firma_aprobado || "").toUpperCase(),
+                aprobadoEnTexto,
+                tipoCarga: formatearTipoCarga(row.tipo_carga || campos.tipo_carga),
+                planta: formatearPlanta(row.tipo_embarque || campos.tipo_embarque, row.punto_carga),
+                contenedor: String(row.contenedor || campos.num_contenedor || "—").toUpperCase(),
+                cliente: String(row.cliente || campos.cliente || "—").toUpperCase(),
+                destino: String(row.destino || campos.destino || "—").toUpperCase(),
+                sello: String(row.sello || campos.sellos_resumen || "—").toUpperCase(),
+                productoEmbarque: String(resumen.productoEmbarque || campos.producto_embarque || "—").toUpperCase(),
+                totalCajas: typeof resumen.totalGeneralCajas === "number" ? resumen.totalGeneralCajas : 0,
+                inspectores,
+                fotos: fotosRaw,
+                productos: Array.isArray(row.productos) ? row.productos : [],
+                resumenRaw: resumen
+            };
+        }
+
+        function abrirConfirmacion(titulo, mensaje, textoBoton, claseBoton, fn) {
+            document.getElementById("modalTitulo").innerText = titulo;
+            document.getElementById("modalMensaje").innerText = mensaje;
+            const btn = document.getElementById("btnConfirmarAccion");
+            btn.innerText = textoBoton;
+            btn.className = `px-4 py-2 ${claseBoton} text-white text-xs font-bold rounded-lg cursor-pointer`;
+            accionPendiente = fn;
+            btn.onclick = async () => {
+                const callback = accionPendiente;
+                cerrarModalConfirmacion();
+                if (typeof callback === "function") await callback();
+            };
+            const modal = document.getElementById("modalConfirmacion");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        window.cerrarModalConfirmacion = function() {
+            accionPendiente = null;
+            const modal = document.getElementById("modalConfirmacion");
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        };
+
+        window.cambiarFiltro = function() {
+            paginaActual = 1;
+            renderizarRegistros();
+        };
+
+        window.irAPagina = function(nuevaPagina) {
+            paginaActual = nuevaPagina;
+            renderizarRegistros();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        };
+
+        window.aplicarAtajoFecha = function(tipo) {
+            const desdeEl = document.getElementById("filtroFechaDesde");
+            const hastaEl = document.getElementById("filtroFechaHasta");
+            const hoy = obtenerFechaEcuadorISO(0);
+
+            const botones = {
+                hoy: document.getElementById("btnAtajoHoy"),
+                semana: document.getElementById("btnAtajoSemana"),
+                mes: document.getElementById("btnAtajoMes"),
+                todos: document.getElementById("btnAtajoTodos")
+            };
+
+            Object.values(botones).forEach(btn => {
+                if (btn) btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition";
+            });
+            if (botones[tipo]) {
+                botones[tipo].className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-600 text-white cursor-pointer transition";
+            }
+
+            if (tipo === "hoy") {
+                desdeEl.value = hoy;
+                hastaEl.value = hoy;
+            } else if (tipo === "semana") {
+                desdeEl.value = obtenerFechaEcuadorISO(-6);
+                hastaEl.value = hoy;
+            } else if (tipo === "mes") {
+                desdeEl.value = `${hoy.slice(0, 7)}-01`;
+                hastaEl.value = hoy;
+            } else {
+                desdeEl.value = "";
+                hastaEl.value = "";
+            }
+
+            paginaActual = 1;
+            renderizarRegistros();
+        };
+
+        function actualizarCasillasResumen(listaBase, listaHistorica = registrosCache) {
+            let porAprobar = 0;
+            let aprobados = 0;
+            let enProceso = 0;
+
+            listaBase.forEach(reg => {
+                if (reg.estado === "En Proceso") {
+                    enProceso++;
+                } else if (reg.estadoAprobacion === "APROBADO") {
+                    aprobados++;
+                } else {
+                    porAprobar++;
+                }
+            });
+
+            let histPorAprobar = 0;
+            let histAprobados = 0;
+            let histEnProceso = 0;
+
+            listaHistorica.forEach(reg => {
+                if (reg.estado === "En Proceso") {
+                    histEnProceso++;
+                } else if (reg.estadoAprobacion === "APROBADO") {
+                    histAprobados++;
+                } else {
+                    histPorAprobar++;
+                }
+            });
+
+            document.getElementById("kpiPorAprobar").innerText = porAprobar.toLocaleString();
+            document.getElementById("kpiAprobados").innerText = aprobados.toLocaleString();
+            document.getElementById("kpiEnProceso").innerText = enProceso.toLocaleString();
+
+            document.getElementById("kpiHistPorAprobar").innerText = histPorAprobar.toLocaleString();
+            document.getElementById("kpiHistAprobados").innerText = histAprobados.toLocaleString();
+            document.getElementById("kpiHistEnProceso").innerText = histEnProceso.toLocaleString();
+        }
+
+        function renderizarPaginacion(totalRegistros, totalPaginas) {
+            const barra = document.getElementById("barraPaginacion");
+            if (totalRegistros === 0 || totalPaginas <= 1) {
+                barra.classList.add("hidden");
+                barra.innerHTML = "";
+                return;
+            }
+
+            const inicio = (paginaActual - 1) * REGISTROS_POR_PAGINA + 1;
+            const fin = Math.min(paginaActual * REGISTROS_POR_PAGINA, totalRegistros);
+
+            let botonesNumeros = "";
+            for (let p = 1; p <= totalPaginas; p++) {
+                const activo = p === paginaActual;
+                botonesNumeros += `
+                    <button type="button" onclick="irAPagina(${p})"
+                        class="min-w-8 h-8 px-2.5 rounded-lg text-xs font-extrabold transition cursor-pointer ${
+                            activo
+                                ? "bg-sky-600 text-white shadow-2xs"
+                                : "bg-white hover:bg-slate-100 text-slate-700 border border-slate-200"
+                        }">
+                        ${p}
+                    </button>
+                `;
+            }
+
+            const prevDisabled = paginaActual <= 1;
+            const nextDisabled = paginaActual >= totalPaginas;
+
+            barra.classList.remove("hidden");
+            barra.innerHTML = `
+                <p class="text-xs text-slate-600 font-medium">
+                    Mostrando <b class="font-extrabold text-slate-900">${inicio}–${fin}</b> de <b class="font-extrabold text-slate-900">${totalRegistros}</b> (Página <b class="font-extrabold text-slate-900">${paginaActual}</b> de <b class="font-extrabold text-slate-900">${totalPaginas}</b>)
+                </p>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button type="button" ${prevDisabled ? "disabled" : `onclick="irAPagina(${paginaActual - 1})"`}
+                        class="px-3 h-8 rounded-lg text-xs font-bold border border-slate-200 transition ${
+                            prevDisabled
+                                ? "bg-slate-50 text-slate-300 cursor-not-allowed"
+                                : "bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
+                        }">
+                        &larr; Anterior
+                    </button>
+                    ${botonesNumeros}
+                    <button type="button" ${nextDisabled ? "disabled" : `onclick="irAPagina(${paginaActual + 1})"`}
+                        class="px-3 h-8 rounded-lg text-xs font-bold border border-slate-200 transition ${
+                            nextDisabled
+                                ? "bg-slate-50 text-slate-300 cursor-not-allowed"
+                                : "bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
+                        }">
+                        Siguiente &rarr;
+                    </button>
+                </div>
+            `;
+        }
+
+        window.renderizarRegistros = function() {
+            const desde = document.getElementById("filtroFechaDesde").value;
+            const hasta = document.getElementById("filtroFechaHasta").value;
+            const estadoSel = document.getElementById("filtroEstado").value;
+            const aprobSel = document.getElementById("filtroAprobacion").value;
+            const texto = document.getElementById("filtroTexto").value.trim().toUpperCase();
+            const contenedor = document.getElementById("contenedorRegistros");
+            const contador = document.getElementById("contadorResultados");
+
+            const baseFechaYTexto = registrosCache.filter(reg => {
+                if (desde && reg.fechaIso && reg.fechaIso < desde) return false;
+                if (hasta && reg.fechaIso && reg.fechaIso > hasta) return false;
+
+                if (texto) {
+                    const bolsa = [
+                        reg.numEmbarque,
+                        reg.contenedor,
+                        reg.cliente,
+                        reg.destino,
+                        reg.fechaDisplay,
+                        reg.tipoCarga,
+                        reg.planta,
+                        reg.inspectores.join(" "),
+                        reg.aprobadoPor
+                    ].join(" ").toUpperCase();
+                    if (!bolsa.includes(texto)) return false;
+                }
+                return true;
+            });
+
+            const filtrados = baseFechaYTexto.filter(reg => {
+                if (estadoSel !== "TODOS" && reg.estado !== estadoSel) return false;
+                if (aprobSel !== "TODOS" && reg.estadoAprobacion !== aprobSel) return false;
+                return true;
+            });
+
+            actualizarCasillasResumen(filtrados, registrosCache);
+
+            const totalFiltrados = filtrados.length;
+            const totalPaginas = Math.max(1, Math.ceil(totalFiltrados / REGISTROS_POR_PAGINA));
+            if (paginaActual > totalPaginas) paginaActual = totalPaginas;
+
+            const inicioIdx = (paginaActual - 1) * REGISTROS_POR_PAGINA;
+            const visibles = filtrados.slice(inicioIdx, inicioIdx + REGISTROS_POR_PAGINA);
+
+            contador.innerText = `${totalFiltrados} ${totalFiltrados === 1 ? "registro encontrado" : "registros encontrados"}`;
+
+            if (visibles.length === 0) {
+                contenedor.innerHTML = `
+                    <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+                        No se encontraron registros con los filtros aplicados.
+                    </div>
+                `;
+                renderizarPaginacion(0, 0);
+                return;
+            }
+
+            contenedor.innerHTML = visibles.map(reg => {
+                const esCerrado = reg.estado === "Cerrado";
+                const estaAprobado = reg.estadoAprobacion === "APROBADO";
+                const mins = calcularDuracionMinutosUnificada(reg.horaInicio, reg.horaFinal, reg.fechaIso);
+                const duracionTxt = formatearDuracionTexto(mins);
+
+                const badgeEstado = esCerrado
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-100 text-emerald-800 border border-emerald-300">Cerrado</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300">En Proceso</span>`;
+
+                const textoFechaAprob = reg.aprobadoEnTexto ? ` · ${reg.aprobadoEnTexto}` : "";
+                const badgeAprob = estaAprobado
+                    ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-indigo-100 text-indigo-800 border border-indigo-200">✓ Aprobado por ${reg.aprobadoPor || "ADMIN"}${textoFechaAprob}</span>`
+                    : `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-50 text-amber-700 border border-amber-200">Pendiente Aprobación</span>`;
+
+                const urlVer = `inspeccion_embarques.html?id=${encodeURIComponent(reg.id)}&modo=ver`;
+
+                return `
+                    <article class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs hover:border-indigo-300 transition flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+                        <div class="space-y-1.5 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-black text-slate-900">Embarque #${reg.numEmbarque}</span>
+                                ${badgeEstado}
+                                ${badgeAprob}
+                                <span class="text-xs font-bold text-slate-500">· ${reg.fechaDisplay}</span>
+                                <span class="text-[11px] font-semibold text-slate-400">(${reg.fotos.length} ${reg.fotos.length === 1 ? "foto" : "fotos"} en formato)</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-1 text-xs text-slate-600 pt-1">
+                                <div><span class="font-bold text-slate-700">Contenedor:</span> ${reg.contenedor}</div>
+                                <div><span class="font-bold text-slate-700">Cliente:</span> ${reg.cliente}</div>
+                                <div><span class="font-bold text-slate-700">Destino:</span> ${reg.destino}</div>
+                                <div><span class="font-bold text-slate-700">Tipo:</span> ${reg.tipoCarga}</div>
+                                <div><span class="font-bold text-slate-700">Bodega:</span> ${reg.planta}</div>
+                                <div><span class="font-bold text-slate-700">Total Cajas:</span> <b class="text-indigo-800">${Number(reg.totalCajas || 0).toLocaleString()}</b></div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-slate-500">
+                                <span><b>Inspector(es):</b> ${reg.inspectores.join(" / ")}</span>
+                                <span><b>Hora Inicio:</b> ${reg.horaInicio || "—"}</span>
+                                <span><b>Hora Fin:</b> ${reg.horaFinal || "—"}</span>
+                                <span><b>Duración:</b> ${duracionTxt}</span>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <a href="${urlVer}"
+                               class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg transition text-center">
+                                Ver Formato
+                            </a>
+                            <button type="button" onclick="descargarExcelAuditable('${reg.id}')" title="Descargar archivo Excel auditable"
+                                class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold rounded-lg transition cursor-pointer inline-flex items-center gap-1.5 shadow-2xs">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="w-4 h-4">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm1 7V3.5L18.5 9H15zM8.5 13l1.75 2.7L12 13h1.7l-2.55 3.75L13.85 20h-1.75l-1.85-2.8L8.4 20H6.65l2.7-3.25L6.8 13h1.7z"/>
+                                </svg>
+                                <span>Excel</span>
+                            </button>
+                            ${(esCerrado && !estaAprobado) ? `
+                                <button type="button" onclick="aprobarEmbarque('${reg.id}')"
+                                    class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold rounded-lg transition cursor-pointer">
+                                    ✓ Aprobar
+                                </button>
+                            ` : ""}
+                            <button type="button" onclick="eliminarEmbarque('${reg.id}', '${reg.numEmbarque}')"
+                                class="px-3 py-2 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white text-xs font-bold rounded-lg transition cursor-pointer">
+                                Eliminar
+                            </button>
+                        </div>
+                    </article>
+                `;
+            }).join("");
+
+            renderizarPaginacion(totalFiltrados, totalPaginas);
+        };
+
+        // OBTENER LOGO CORPORATIVO (DESDE REPORTE VACIO.xlsx O DOM) PARA INCRUSTAR EN EL ZIP DEL .XLSX
+        async function obtenerLogoParaPaqueteExcel() {
+            if (typeof JSZip !== "undefined") {
+                try {
+                    const resp = await fetch("REPORTE VACIO.xlsx");
+                    if (resp.ok) {
+                        const buf = await resp.arrayBuffer();
+                        const zip = await JSZip.loadAsync(buf);
+                        const mediaFiles = Object.keys(zip.files).filter(k => k.startsWith("xl/media/") && !zip.files[k].dir);
+                        if (mediaFiles.length > 0) {
+                            const mPath = mediaFiles[0];
+                            const bytes = await zip.files[mPath].async("uint8array");
+                            const extRaw = mPath.split(".").pop().toLowerCase();
+                            const ext = extRaw === "jpg" ? "jpeg" : extRaw;
+                            if (bytes && bytes.length > 0) return { bytes, ext };
+                        }
+                    }
+                } catch (_) {}
+            }
+
+            try {
+                const headerImg = document.querySelector("header img");
+                if (headerImg && headerImg.complete && headerImg.naturalWidth > 0) {
+                    const canvas = document.createElement("canvas");
+                    canvas.width = headerImg.naturalWidth;
+                    canvas.height = headerImg.naturalHeight;
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(headerImg, 0, 0);
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+                    if (blob) {
+                        const arrBuf = await blob.arrayBuffer();
+                        return { bytes: new Uint8Array(arrBuf), ext: "png" };
+                    }
+                }
+            } catch (_) {}
+
+            return null;
+        }
+
+        // INCRUSTA EL LOGO EN EL ARCHIVO .XLSX GENERADO (A1:D3 SEGÚN REPORTE VACIO.xlsx)
+        async function incrustarLogoEnXlsxArrayBuffer(xlsxArrayBuffer, logoData) {
+            if (!logoData || !logoData.bytes || typeof JSZip === "undefined") {
+                return new Uint8Array(xlsxArrayBuffer);
+            }
+
+            const zip = await JSZip.loadAsync(xlsxArrayBuffer);
+            const mediaFileName = `image1.${logoData.ext}`;
+            zip.file(`xl/media/${mediaFileName}`, logoData.bytes);
+
+            const drawingXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">
+  <xdr:twoCellAnchor editAs="oneCell">
+    <xdr:from>
+      <xdr:col>0</xdr:col>
+      <xdr:colOff>0</xdr:colOff>
+      <xdr:row>0</xdr:row>
+      <xdr:rowOff>23252</xdr:rowOff>
+    </xdr:from>
+    <xdr:to>
+      <xdr:col>3</xdr:col>
+      <xdr:colOff>752474</xdr:colOff>
+      <xdr:row>1</xdr:row>
+      <xdr:rowOff>581025</xdr:rowOff>
+    </xdr:to>
+    <xdr:pic>
+      <xdr:nvPicPr>
+        <xdr:cNvPr id="4" name="Logo Puertomar"/>
+        <xdr:cNvPicPr/>
+      </xdr:nvPicPr>
+      <xdr:blipFill>
+        <a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1" cstate="print"/>
+        <a:stretch><a:fillRect/></a:stretch>
+      </xdr:blipFill>
+      <xdr:spPr bwMode="auto">
+        <a:xfrm>
+          <a:off x="0" y="23252"/>
+          <a:ext cx="3629024" cy="1129273"/>
+        </a:xfrm>
+        <a:prstGeom prst="rect"><a:avLst/></a:prstGeom>
+        <a:noFill/>
+        <a:ln><a:noFill/></a:ln>
+      </xdr:spPr>
+    </xdr:pic>
+    <xdr:clientData/>
+  </xdr:twoCellAnchor>
+</xdr:wsDr>`;
+
+            const drawingRelsXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/${mediaFileName}"/>
+</Relationships>`;
+
+            zip.file("xl/drawings/drawing1.xml", drawingXml);
+            zip.file("xl/drawings/_rels/drawing1.xml.rels", drawingRelsXml);
+
+            const sheetRelsPath = "xl/worksheets/_rels/sheet1.xml.rels";
+            let sheetRelsXml = zip.file(sheetRelsPath)
+                ? await zip.file(sheetRelsPath).async("string")
+                : `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"></Relationships>`;
+
+            if (!sheetRelsXml.includes("drawing1.xml")) {
+                const maxIdMatch = [...sheetRelsXml.matchAll(/Id="rId(\d+)"/g)].map(m => Number(m[1]));
+                const nextId = `rId${(maxIdMatch.length ? Math.max(...maxIdMatch) : 0) + 1}`;
+                sheetRelsXml = sheetRelsXml.replace(
+                    "</Relationships>",
+                    `<Relationship Id="${nextId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`
+                );
+                zip.file(sheetRelsPath, sheetRelsXml);
+
+                const sheetPath = "xl/worksheets/sheet1.xml";
+                if (zip.file(sheetPath)) {
+                    let sheetXml = await zip.file(sheetPath).async("string");
+                    if (!sheetXml.includes("<drawing ")) {
+                        sheetXml = sheetXml.replace(
+                            "</worksheet>",
+                            `<drawing xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="${nextId}"/></worksheet>`
+                        );
+                        zip.file(sheetPath, sheetXml);
+                    }
+                }
+            }
+
+            const ctPath = "[Content_Types].xml";
+            if (zip.file(ctPath)) {
+                let ctXml = await zip.file(ctPath).async("string");
+                const mimeType = logoData.ext === "jpeg" ? "image/jpeg" : `image/${logoData.ext}`;
+                if (!ctXml.includes(`Extension="${logoData.ext}"`)) {
+                    ctXml = ctXml.replace(
+                        "</Types>",
+                        `<Default Extension="${logoData.ext}" ContentType="${mimeType}"/></Types>`
+                    );
+                }
+                if (!ctXml.includes("/xl/drawings/drawing1.xml")) {
+                    ctXml = ctXml.replace(
+                        "</Types>",
+                        `<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`
+                    );
+                }
+                zip.file(ctPath, ctXml);
+            }
+
+            return await zip.generateAsync({ type: "uint8array" });
+        }
+
+        function descargarBytesComoArchivo(bytes, nombreArchivo) {
+            const blob = new Blob([bytes], {
+                type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = nombreArchivo;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function numeroALetrasCorto(n) {
+            const mapa = {
+                1: "UN", 2: "DOS", 3: "TRES", 4: "CUATRO", 5: "CINCO",
+                6: "SEIS", 7: "SIETE", 8: "OCHO", 9: "NUEVE", 10: "DIEZ",
+                11: "ONCE", 12: "DOCE", 13: "TRECE", 14: "CATORCE", 15: "QUINCE"
+            };
+            return mapa[n] || String(n);
+        }
+
+        function construirModeloAuditableDesdeRegistro(reg) {
+            const resumen = reg.resumenRaw || {};
+            const campos = resumen.campos || {};
+            const checklists = resumen.checklists || { contenedor: [], producto: [] };
+            const productos = Array.isArray(reg.productos) ? reg.productos : [];
+
+            const buscarChecklist = (lista, palabrasClave) => {
+                const found = (lista || []).find(entry => {
+                    const txt = String(entry.item || "").toLowerCase();
+                    return palabrasClave.some(k => txt.includes(k));
+                });
+                return found ? found.estado : "";
+            };
+
+            const estadoSiCumple = (palabras) => {
+                const est = buscarChecklist(checklists.contenedor, palabras);
+                if (!est) return "";
+                return est === "Cumple" ? "SI" : "NO";
+            };
+
+            const estadoContaminantes = () => {
+                const est = buscarChecklist(checklists.contenedor, ["contaminantes"]);
+                if (!est) return "";
+                return est === "Cumple" ? "NO" : "SI";
+            };
+
+            const estadoProdVisto = (palabras) => {
+                const est = buscarChecklist(checklists.producto, palabras);
+                if (!est) return "";
+                return est === "Cumple" ? "✓" : "X";
+            };
+
+            const estadoProdSinNovedad = (palabras) => {
+                const est = buscarChecklist(checklists.producto, palabras);
+                if (!est) return "";
+                return est === "Cumple" ? "SIN NOVEDAD" : "CON NOVEDAD";
+            };
+
+            const nombresProdPacking = [...new Set(productos.map(p => (p.nombre || "").trim().toUpperCase()).filter(Boolean))];
+            const productoSeleccionMultiple = String(campos.producto_embarque || resumen.productoEmbarque || "").trim().toUpperCase();
+            const productoCondicion = productoSeleccionMultiple || nombresProdPacking.join(" / ");
+
+            const bloquesEstiba = [];
+            let cantLotesReales = 0;
+            let totalCalculado = 0;
+
+            productos.forEach(prod => {
+                const nombreP = (prod.nombre || "").trim().toUpperCase();
+                const marcaP = (prod.marca || "").trim().toUpperCase();
+                const tituloProd = [nombreP, marcaP].filter(Boolean).join(" - ");
+
+                (prod.lotes || []).forEach((loteObj, idxLoteEnProd) => {
+                    const codLoteRaw = (loteObj.lote || "").trim().toUpperCase();
+                    const codLoteLimpio = codLoteRaw.replace(/^L:\s*/i, "");
+                    const juliano = (loteObj.juliano || "").trim().toUpperCase();
+                    const fProd = (loteObj.fechaProd || "").trim().toUpperCase();
+                    const fCad = (loteObj.fechaCad || "").trim().toUpperCase();
+
+                    const filasLote = [];
+                    let subtotalLote = 0;
+
+                    (loteObj.pallets || []).forEach(pal => {
+                        const cajasNum = parseInt(pal.cajas, 10);
+                        const tieneCajas = !isNaN(cajasNum) && cajasNum > 0;
+                        const palletId = (pal.pallet || "").trim().toUpperCase();
+                        const revCartonRaw = String(pal.revCodCarton || "").trim().toUpperCase();
+                        const revEnvRaw = String(pal.revCodEnv || "").trim().toUpperCase();
+                        const desinfRaw = String(pal.desinfeccion || "").trim().toUpperCase();
+
+                        if (tieneCajas || palletId) {
+                            if (tieneCajas) {
+                                subtotalLote += cajasNum;
+                                totalCalculado += cajasNum;
+                            }
+                            const esCartonSi = revCartonRaw === "SÍ" || revCartonRaw === "SI";
+                            const esDesinfSi = desinfRaw === "SÍ" || desinfRaw === "SI";
+
+                            filasLote.push({
+                                cajas: tieneCajas ? cajasNum : "",
+                                pallet: palletId,
+                                carton: esCartonSi ? "✓" : revCartonRaw,
+                                revCajas: revEnvRaw,
+                                desinf: esDesinfSi ? "✓" : desinfRaw
+                            });
+                        }
+                    });
+
+                    if (codLoteLimpio || tituloProd || filasLote.length > 0) {
+                        cantLotesReales++;
+                        const mostrarLineaProducto = idxLoteEnProd === 0 && Boolean(tituloProd);
+                        const filasEncabezado = mostrarLineaProducto ? 4 : 3;
+                        const filasRequeridas = filasEncabezado + filasLote.length + 1;
+
+                        bloquesEstiba.push({
+                            lote: codLoteLimpio ? `L: ${codLoteLimpio}` : "",
+                            producto: tituloProd,
+                            mostrarLineaProducto,
+                            fechaProd: fProd,
+                            fechaVenc: fCad,
+                            juliano,
+                            filas: filasLote,
+                            totalCajasLote: subtotalLote,
+                            filasRequeridas
+                        });
+                    }
+                });
+            });
+
+            const totalGeneralCajas = typeof reg.totalCajas === "number" && reg.totalCajas > 0
+                ? reg.totalCajas
+                : totalCalculado;
+
+            const cantProd = Math.max(nombresProdPacking.length, 1);
+            const cantLotes = Math.max(cantLotesReales, 1);
+            const textoProd = `${numeroALetrasCorto(cantProd)} ${cantProd === 1 ? "PRODUCTO" : "PRODUCTOS"}`;
+            const textoLotes = cantLotes === 1
+                ? "UN LOTE"
+                : `${numeroALetrasCorto(cantLotes)} LOTES`;
+            const resumenAuto = `SE EMBARCARON ${Number(totalGeneralCajas || 0).toLocaleString("en-US")} CAJAS DE ${textoProd} ${textoLotes} RESPECTIVAMENTE.`;
+            const obsManual = (campos.observacionesAdicionales || "").trim().toUpperCase();
+            const observacionesCombinadas = obsManual ? `${resumenAuto} ${obsManual}` : resumenAuto;
+
+            const correccionInmediata = (resumen.accionesCorrectivas || "").trim().toUpperCase();
+
+            const sellosPlanta = [
+                campos.sello_planta_1,
+                campos.sello_planta_2,
+                campos.sello_planta_3,
+                campos.sello_planta_4
+            ].map(s => (s || "").trim().toUpperCase()).filter(Boolean);
+
+            const sellosNaviera = [
+                campos.sello_naviero_1,
+                campos.sello_naviero_2
+            ].map(s => (s || "").trim().toUpperCase()).filter(Boolean);
+
+            const realizadoPor = reg.inspectores.join(" / ");
+            const aprobadoPor = reg.aprobadoPor || "";
+
+            const dimRaw = String(campos.dimensiones || "").toUpperCase().trim();
+            const esDim20 = dimRaw.includes("20");
+            const esDim40 = dimRaw.includes("40");
+
+            const viaRaw = String(campos.via_transporte || campos.tipo_transporte || campos.tipo_embarque || "").toUpperCase();
+            const esTerrestre = viaRaw.includes("TERR");
+            const esMaritimo = viaRaw.includes("MAR");
+
+            return {
+                docId: reg.id,
+                numEmbarque: reg.numEmbarque !== "SIN N°" ? reg.numEmbarque : "",
+                fechaDisplay: reg.fechaDisplay !== "—" ? reg.fechaDisplay : "",
+                horaInicio: String(reg.horaInicio || "").toUpperCase(),
+                horaFinal: String(reg.horaFinal || "").toUpperCase(),
+                factura: String(campos.factura || "").toUpperCase(),
+                booking: String(campos.booking || "").toUpperCase(),
+                esDim20,
+                esDim40,
+                numContenedor: reg.contenedor !== "—" ? reg.contenedor : "",
+                destino: reg.destino !== "—" ? reg.destino : "",
+                cliente: reg.cliente !== "—" ? reg.cliente : "",
+                tipoEstiba: String(campos.tipo_carga || reg.tipoCarga || "").toUpperCase(),
+                puntoCarga: String(campos.punto_carga || campos.tipo_embarque || reg.planta || "").toUpperCase(),
+                esTerrestre,
+                esMaritimo,
+                selloSatelital: String(campos.sello_satelital || "").toUpperCase(),
+                sellosPlanta: [sellosPlanta[0] || "", sellosPlanta[1] || ""],
+                sellosNaviera: [sellosNaviera[0] || "", sellosNaviera[1] || ""],
+                limpieza: estadoSiCumple(["limpieza", "sanitización", "sanitizacion"]),
+                olores: estadoSiCumple(["olores"]),
+                contaminantes: estadoContaminantes(),
+                chequeoDobleFondo: "SIN NOVEDAD",
+                productoResumen: productoCondicion,
+                codificado: estadoProdVisto(["codificado"]),
+                etiquetado: estadoProdVisto(["etiquetado"]),
+                sellado: estadoProdVisto(["sellado"]),
+                cartones: estadoProdSinNovedad(["cartones"]),
+                envases: estadoProdSinNovedad(["envases"]),
+                bloquesEstiba,
+                observaciones: observacionesCombinadas,
+                correccionInmediata,
+                realizadoPor,
+                aprobadoPor
+            };
+        }
+
+        async function exportarExcelAuditable(modelo) {
+            const XLSX = window.XLSX;
+            if (!XLSX) {
+                alert("No se pudo cargar la librería de Excel.");
+                return;
+            }
+
+            const CAPACIDAD_BASE_LADO = 35;
+            const pendientes = modelo.bloquesEstiba.map((b, idx) => ({ ...b, _idx: idx }));
+            const bloquesIzq = [];
+            const bloquesDer = [];
+
+            let libresIzq = CAPACIDAD_BASE_LADO;
+            while (pendientes.length > 0 && libresIzq >= 4) {
+                let elegidoIdx = pendientes.findIndex(b => b.filasRequeridas <= libresIzq);
+                if (elegidoIdx === -1) break;
+
+                if (elegidoIdx > 0) {
+                    let mejorIdx = elegidoIdx;
+                    let menorDesperdicio = libresIzq - pendientes[elegidoIdx].filasRequeridas;
+                    for (let j = elegidoIdx + 1; j < pendientes.length; j++) {
+                        const r = pendientes[j].filasRequeridas;
+                        if (r <= libresIzq && (libresIzq - r) < menorDesperdicio) {
+                            menorDesperdicio = libresIzq - r;
+                            mejorIdx = j;
+                            if (menorDesperdicio === 0) break;
+                        }
+                    }
+                    elegidoIdx = mejorIdx;
+                }
+
+                const [loteElegido] = pendientes.splice(elegidoIdx, 1);
+                bloquesIzq.push(loteElegido);
+                libresIzq -= loteElegido.filasRequeridas;
+            }
+
+            let libresDer = CAPACIDAD_BASE_LADO;
+            while (pendientes.length > 0) {
+                let elegidoIdx = pendientes.findIndex(b => b.filasRequeridas <= libresDer);
+                if (elegidoIdx === -1) {
+                    const [loteExtra] = pendientes.splice(0, 1);
+                    bloquesDer.push(loteExtra);
+                    libresDer -= loteExtra.filasRequeridas;
+                } else {
+                    if (elegidoIdx > 0) {
+                        let mejorIdx = elegidoIdx;
+                        let menorDesperdicio = libresDer - pendientes[elegidoIdx].filasRequeridas;
+                        for (let j = elegidoIdx + 1; j < pendientes.length; j++) {
+                            const r = pendientes[j].filasRequeridas;
+                            if (r <= libresDer && (libresDer - r) < menorDesperdicio) {
+                                menorDesperdicio = libresDer - r;
+                                mejorIdx = j;
+                                if (menorDesperdicio === 0) break;
+                            }
+                        }
+                        elegidoIdx = mejorIdx;
+                    }
+                    const [loteElegido] = pendientes.splice(elegidoIdx, 1);
+                    bloquesDer.push(loteElegido);
+                    libresDer -= loteElegido.filasRequeridas;
+                }
+            }
+
+            const expandirBloquesASecuencia = (targetArr, listaBloques) => {
+                listaBloques.forEach(bloque => {
+                    targetArr.push({ kind: "META_LOTE", valor: bloque.lote });
+
+                    if (bloque.mostrarLineaProducto) {
+                        targetArr.push({ kind: "META_PROD", valor: bloque.producto });
+                    }
+
+                    targetArr.push({
+                        kind: "META_TRAZ",
+                        fechaProd: bloque.fechaProd,
+                        fechaVenc: bloque.fechaVenc,
+                        juliano: bloque.juliano
+                    });
+
+                    targetArr.push({ kind: "SUBHEADER" });
+
+                    bloque.filas.forEach((f, idxPal) => {
+                        targetArr.push({
+                            kind: "PALLET",
+                            filaNum: idxPal + 1,
+                            cajas: f.cajas,
+                            pallet: f.pallet,
+                            carton: f.carton,
+                            revCajas: f.revCajas,
+                            desinf: f.desinf
+                        });
+                    });
+
+                    targetArr.push({
+                        kind: "SUBTOTAL",
+                        totalCajas: bloque.totalCajasLote
+                    });
+                });
+            };
+
+            const secIzq = [];
+            const secDer = [];
+            expandirBloquesASecuencia(secIzq, bloquesIzq);
+            expandirBloquesASecuencia(secDer, bloquesDer);
+
+            const totalFilasEstiba = Math.max(CAPACIDAD_BASE_LADO, secIzq.length, secDer.length);
+            while (secIzq.length < totalFilasEstiba) {
+                secIzq.push({ kind: "EMPTY_ROW" });
+            }
+            while (secDer.length < totalFilasEstiba) {
+                secDer.push({ kind: "EMPTY_ROW" });
+            }
+
+            const filaInicioEstiba = 19;
+            const filaFinEstiba = filaInicioEstiba + totalFilasEstiba - 1;
+            const filaSepInferior = filaFinEstiba + 1;
+            const filaObservaciones = filaSepInferior + 1;
+            const filaSepObs = filaObservaciones + 1;
+            const filaCorreccion = filaSepObs + 1;
+            const filaSepCorr = filaCorreccion + 1;
+            const filaLineaFirma = filaSepCorr + 1;
+            const filaFirmas = filaLineaFirma + 1;
+            const totalFilasHoja = filaFirmas;
+
+            const ws = {};
+            const merges = [];
+
+            const thinSide = { style: "thin", color: { rgb: "000000" } };
+            const mediumSide = { style: "medium", color: { rgb: "000000" } };
+            const dottedSide = { style: "dotted", color: { rgb: "808080" } };
+            const noSide = undefined;
+
+            const allThin = { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide };
+
+            const respuestaStyle = {
+                fontName: "Arial",
+                fontSize: 11,
+                bold: false,
+                align: "center",
+                valign: "center"
+            };
+
+            function setCell(r, c, value, opts = {}) {
+                const addr = XLSX.utils.encode_cell({ r: r - 1, c: c - 1 });
+                const cell = {
+                    t: typeof value === "number" ? "n" : "s",
+                    v: value ?? ""
+                };
+                if (typeof value === "number") {
+                    cell.z = "#,##0";
+                }
+                cell.s = {
+                    font: {
+                        name: opts.fontName || "Calibri",
+                        sz: opts.fontSize !== undefined ? opts.fontSize : 11,
+                        bold: Boolean(opts.bold),
+                        color: { rgb: opts.color || "000000" }
+                    },
+                    alignment: {
+                        horizontal: opts.align || "center",
+                        vertical: opts.valign || "center",
+                        wrapText: opts.wrap !== undefined ? opts.wrap : true
+                    },
+                    border: opts.border !== undefined ? opts.border : allThin
+                };
+                if (opts.fill) {
+                    cell.s.fill = { patternType: "solid", fgColor: { rgb: opts.fill } };
+                }
+                ws[addr] = cell;
+            }
+
+            function mergeRange(r1, c1, r2, c2, fill = null, borderOverride = null) {
+                merges.push({
+                    s: { r: r1 - 1, c: c1 - 1 },
+                    e: { r: r2 - 1, c: c2 - 1 }
+                });
+                for (let rr = r1; rr <= r2; rr++) {
+                    for (let cc = c1; cc <= c2; cc++) {
+                        const addr = XLSX.utils.encode_cell({ r: rr - 1, c: cc - 1 });
+                        const cellBorder = borderOverride ? {
+                            top: rr === r1 ? borderOverride.top : undefined,
+                            bottom: rr === r2 ? borderOverride.bottom : undefined,
+                            left: cc === c1 ? borderOverride.left : undefined,
+                            right: cc === c2 ? borderOverride.right : undefined
+                        } : undefined;
+
+                        if (!ws[addr]) {
+                            setCell(rr, cc, "", { border: cellBorder || allThin, fill });
+                        } else {
+                            if (fill && ws[addr].s) {
+                                ws[addr].s.fill = { patternType: "solid", fgColor: { rgb: fill } };
+                            }
+                            if (cellBorder && ws[addr].s) {
+                                ws[addr].s.border = cellBorder;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // CABECERA SUPERIOR (FILAS 1 A 3, COLUMNAS A A L)
+            mergeRange(1, 1, 3, 4, "FFFFFF", { top: mediumSide, bottom: mediumSide, left: mediumSide, right: thinSide });
+
+            setCell(1, 5, "DEPARTAMENTO DE CONTROL DE CALIDAD", {
+                fontName: "Arial", bold: true, fontSize: 14, align: "center", valign: "center",
+                border: { top: mediumSide, bottom: thinSide, left: thinSide, right: thinSide }
+            });
+            mergeRange(1, 5, 1, 10, null, { top: mediumSide, bottom: thinSide, left: thinSide, right: thinSide });
+
+            setCell(2, 5, "CONTROL DE INSPECCIÓN  DE EMBARQUE DE \nPRODUCTO TERMINADO", {
+                fontName: "Arial", bold: true, fontSize: 14, align: "center", valign: "center",
+                border: { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide }
+            });
+            mergeRange(2, 5, 3, 10, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+
+            setCell(1, 11, "Fecha de revisión: 06/01/2026\nVersión 1\nCódigo: PM-MAN-APPCC-3-F19", {
+                fontName: "Arial", bold: true, fontSize: 11, align: "center", valign: "center",
+                border: { top: mediumSide, bottom: mediumSide, left: thinSide, right: mediumSide }
+            });
+            mergeRange(1, 11, 3, 12, null, { top: mediumSide, bottom: mediumSide, left: thinSide, right: mediumSide });
+
+            // DATOS GENERALES (FILAS 4 A 9)
+            const filasIzq = [
+                [4, "NÚMERO DE EMBARQUE", modelo.numEmbarque, mediumSide, thinSide],
+                [5, "FECHA", modelo.fechaDisplay, thinSide, thinSide],
+                [6, "HORA DE INICIO", modelo.horaInicio, thinSide, thinSide],
+                [7, "HORA FINAL", modelo.horaFinal, thinSide, thinSide],
+                [8, "FACTURA", modelo.factura, thinSide, thinSide],
+                [9, "BOOKING", modelo.booking, thinSide, mediumSide]
+            ];
+            filasIzq.forEach(([r, lbl, val, bTop, bBot]) => {
+                setCell(r, 1, lbl, { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+                mergeRange(r, 1, r, 2, null, { top: bTop, bottom: bBot, left: mediumSide, right: thinSide });
+                setCell(r, 3, val, respuestaStyle);
+                mergeRange(r, 3, r, 4, null, { top: bTop, bottom: bBot, left: thinSide, right: thinSide });
+            });
+
+            setCell(4, 5, "N° CONTENEDOR", { fontName: "Calibri", bold: true, fontSize: 14, align: "center", valign: "center" });
+            mergeRange(4, 5, 6, 6, null, { top: mediumSide, bottom: thinSide, left: thinSide, right: thinSide });
+            setCell(4, 7, modelo.numContenedor, respuestaStyle);
+            mergeRange(4, 7, 6, 10, null, { top: mediumSide, bottom: thinSide, left: thinSide, right: thinSide });
+
+            setCell(7, 5, "DIMENSIONES", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(7, 5, 7, 6, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+            setCell(7, 7, "20 PIES", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", border: allThin });
+            setCell(7, 8, modelo.esDim20 ? "✓" : "", { ...respuestaStyle, border: allThin });
+            setCell(7, 9, "40 PIES", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", border: allThin });
+            setCell(7, 10, modelo.esDim40 ? "✓" : "", { ...respuestaStyle, border: allThin });
+
+            setCell(8, 5, "DESTINO", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(8, 5, 8, 6, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+            setCell(8, 7, modelo.destino, respuestaStyle);
+            mergeRange(8, 7, 8, 10, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+
+            setCell(9, 5, "CLIENTE", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(9, 5, 9, 6, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+            setCell(9, 7, modelo.cliente, respuestaStyle);
+            mergeRange(9, 7, 9, 10, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+
+            // SELLOS DE PLANTA (K4:L4 etiqueta, K5:L5 y K6:L6 separados como el documento original)
+            setCell(4, 11, "SELLOS DE PLANTA", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(4, 11, 4, 12, null, { top: mediumSide, bottom: thinSide, left: thinSide, right: mediumSide });
+            setCell(5, 11, modelo.sellosPlanta[0], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide } });
+            setCell(5, 12, modelo.sellosPlanta[1], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide } });
+            setCell(6, 11, "", { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide } });
+            setCell(6, 12, "", { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide } });
+
+            // SELLO SATELITAL (K7 etiqueta, L7 respuesta)
+            setCell(7, 11, "SELLO SATELITAL", {
+                fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center",
+                border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide }
+            });
+            setCell(7, 12, modelo.selloSatelital, {
+                ...respuestaStyle,
+                border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide }
+            });
+
+            // SELLOS NAVIERA (K8:K9 etiqueta, L8 y L9 separados como el documento original)
+            setCell(8, 11, "SELLOS NAVIERA ", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(8, 11, 9, 11, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+            setCell(8, 12, modelo.sellosNaviera[0], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide } });
+            setCell(9, 12, modelo.sellosNaviera[1], { ...respuestaStyle, border: { top: thinSide, bottom: mediumSide, left: thinSide, right: mediumSide } });
+
+            // FILA 10: SEPARADOR
+            for (let cc = 1; cc <= 12; cc++) {
+                setCell(10, cc, "", {
+                    border: {
+                        top: mediumSide,
+                        bottom: mediumSide,
+                        left: cc === 1 ? mediumSide : noSide,
+                        right: cc === 12 ? mediumSide : noSide
+                    }
+                });
+            }
+
+            // SECCIÓN CONDICIONES DEL CONTENEDOR Y CONDICIÓN DEL PRODUCTO (FILAS 11 A 16)
+            setCell(11, 1, "CONDICIONES DEL CONTENEDOR", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
+            mergeRange(11, 1, 11, 4, "D9D9D9", { top: mediumSide, bottom: thinSide, left: mediumSide, right: thinSide });
+
+            setCell(11, 5, "CONDICIÓN DEL PRODUCTO", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
+            mergeRange(11, 5, 11, 12, "D9D9D9", { top: mediumSide, bottom: thinSide, left: thinSide, right: mediumSide });
+
+            const condContRows = [
+                [12, "LIMPIEZA/DESINFECCIÓN", modelo.limpieza],
+                [13, "LIBRE DE OLORES", modelo.olores],
+                [14, "CONTAMINANTES", modelo.contaminantes]
+            ];
+            condContRows.forEach(([r, lbl, val]) => {
+                setCell(r, 1, lbl, { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+                mergeRange(r, 1, r, 2, null, { top: thinSide, bottom: thinSide, left: mediumSide, right: thinSide });
+                setCell(r, 3, val, respuestaStyle);
+                mergeRange(r, 3, r, 4, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+            });
+
+            setCell(15, 1, "CHEQUEO DOBLE FONDO\nMECANISMO DE CIERRE\nPARCHES", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(15, 1, 16, 2, null, { top: thinSide, bottom: mediumSide, left: mediumSide, right: thinSide });
+            setCell(15, 3, modelo.chequeoDobleFondo, respuestaStyle);
+            mergeRange(15, 3, 16, 4, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+
+            const condProdCentro = [
+                [12, "PRODUCTO", modelo.productoResumen],
+                [13, "TIPO DE ESTIBA", modelo.tipoEstiba],
+                [14, "PUNTO DE CARGA", modelo.puntoCarga]
+            ];
+            condProdCentro.forEach(([r, lbl, val]) => {
+                setCell(r, 5, lbl, { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+                mergeRange(r, 5, r, 6, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+                setCell(r, 7, val, respuestaStyle);
+                mergeRange(r, 7, r, 10, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+            });
+
+            setCell(15, 5, "TIPO DE EMBARQUE", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(15, 5, 16, 6, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+
+            setCell(15, 7, "TERRESTRE", { fontName: "Calibri", bold: true, fontSize: 10, align: "center", valign: "center" });
+            mergeRange(15, 7, 15, 8, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+            setCell(15, 9, "MARÍTIMO", { fontName: "Calibri", bold: true, fontSize: 10, align: "center", valign: "center" });
+            mergeRange(15, 9, 15, 10, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+
+            setCell(16, 7, modelo.esTerrestre ? "✓" : "", respuestaStyle);
+            mergeRange(16, 7, 16, 8, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+            setCell(16, 9, modelo.esMaritimo ? "✓" : "", respuestaStyle);
+            mergeRange(16, 9, 16, 10, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+
+            const condProdDer = [
+                [12, "CODIFICADO", modelo.codificado, thinSide],
+                [13, "ETIQUETADO", modelo.etiquetado, thinSide],
+                [14, "SELLADO", modelo.sellado, thinSide],
+                [15, "CARTONES", modelo.cartones, thinSide],
+                [16, "ENVASES", modelo.envases, mediumSide]
+            ];
+            condProdDer.forEach(([r, lbl, val, bBot]) => {
+                setCell(r, 11, lbl, {
+                    fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center",
+                    border: { top: thinSide, bottom: bBot, left: thinSide, right: thinSide }
+                });
+                setCell(r, 12, val, {
+                    ...respuestaStyle,
+                    border: { top: thinSide, bottom: bBot, left: thinSide, right: mediumSide }
+                });
+            });
+
+            // FILA 17: SEPARADOR
+            for (let cc = 1; cc <= 12; cc++) {
+                setCell(17, cc, "", {
+                    border: {
+                        top: mediumSide,
+                        bottom: mediumSide,
+                        left: cc === 1 ? mediumSide : noSide,
+                        right: cc === 12 ? mediumSide : noSide
+                    }
+                });
+            }
+
+            // PLAN DE ESTIBA / MUESTREO (FILA 18)
+            setCell(18, 1, "PLAN DE ESTIBA / MUESTREO", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
+            mergeRange(18, 1, 18, 6, "D9D9D9", { top: mediumSide, bottom: thinSide, left: mediumSide, right: mediumSide });
+
+            setCell(18, 7, "PLAN DE ESTIBA / MUESTREO", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
+            mergeRange(18, 7, 18, 12, "D9D9D9", { top: mediumSide, bottom: thinSide, left: mediumSide, right: mediumSide });
+
+            // CONTENIDO DINÁMICO DEL PACKING (FILAS 19 A filaFinEstiba)
+            const headersTablaPacking = [
+                "FILA", "CAJAS", "PALLET", "COD. CARTÓN", "REV. CAJAS", "CUMP. DES. PALL."
+            ];
+
+            function renderizarCeldaPacking(rowNum, baseCol, item, isFirstRow, isLastRow) {
+                if (item.kind === "META_LOTE") {
+                    setCell(rowNum, baseCol, "COD. LOTE", {
+                        fontName: "Calibri",
+                        bold: true,
+                        fontSize: 11,
+                        align: "center",
+                        valign: "center",
+                        border: { top: thinSide, bottom: thinSide, left: mediumSide, right: thinSide }
+                    });
+                    setCell(rowNum, baseCol + 1, item.valor, respuestaStyle);
+                    mergeRange(rowNum, baseCol + 1, rowNum, baseCol + 5, null, {
+                        top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide
+                    });
+                } else if (item.kind === "META_PROD") {
+                    setCell(rowNum, baseCol, "PRODUCTO", {
+                        fontName: "Calibri",
+                        bold: true,
+                        fontSize: 11,
+                        align: "center",
+                        valign: "center",
+                        border: { top: thinSide, bottom: thinSide, left: mediumSide, right: thinSide }
+                    });
+                    setCell(rowNum, baseCol + 1, item.valor, respuestaStyle);
+                    mergeRange(rowNum, baseCol + 1, rowNum, baseCol + 5, null, {
+                        top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide
+                    });
+                } else if (item.kind === "META_TRAZ") {
+                    setCell(rowNum, baseCol, "F. PROD.", {
+                        fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center",
+                        border: { top: thinSide, bottom: thinSide, left: mediumSide, right: thinSide }
+                    });
+                    setCell(rowNum, baseCol + 1, item.fechaProd, {
+                        ...respuestaStyle,
+                        border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide }
+                    });
+                    setCell(rowNum, baseCol + 2, "F. VENC.", {
+                        fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center",
+                        border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide }
+                    });
+                    setCell(rowNum, baseCol + 3, item.fechaVenc, {
+                        ...respuestaStyle,
+                        border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide }
+                    });
+                    setCell(rowNum, baseCol + 4, "JULIANO", {
+                        fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center",
+                        border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide }
+                    });
+                    setCell(rowNum, baseCol + 5, item.juliano, {
+                        ...respuestaStyle,
+                        border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide }
+                    });
+                } else if (item.kind === "SUBHEADER") {
+                    const headerFill = "DCE6F1";
+                    headersTablaPacking.forEach((h, idx) => {
+                        setCell(rowNum, baseCol + idx, h, {
+                            fontName: "Calibri",
+                            bold: true,
+                            fontSize: 10,
+                            align: "center",
+                            valign: "center",
+                            fill: headerFill,
+                            border: {
+                                top: thinSide,
+                                bottom: thinSide,
+                                left: idx === 0 ? mediumSide : thinSide,
+                                right: idx === 5 ? mediumSide : thinSide
+                            }
+                        });
+                    });
+                } else if (item.kind === "PALLET") {
+                    const vals = [
+                        item.filaNum,
+                        item.cajas,
+                        item.pallet,
+                        item.carton,
+                        item.revCajas,
+                        item.desinf
+                    ];
+                    vals.forEach((v, idx) => {
+                        setCell(rowNum, baseCol + idx, v, {
+                            ...respuestaStyle,
+                            border: {
+                                top: noSide,
+                                bottom: dottedSide,
+                                left: idx === 0 ? mediumSide : noSide,
+                                right: idx === 5 ? mediumSide : noSide
+                            }
+                        });
+                    });
+                } else if (item.kind === "SUBTOTAL") {
+                    const subtotalFill = "FFF2CC";
+                    const textoTotal = `TOTAL ${Number(item.totalCajas || 0).toLocaleString("en-US")} CAJAS`;
+                    setCell(rowNum, baseCol, textoTotal, {
+                        fontName: "Calibri",
+                        bold: true,
+                        fontSize: 12,
+                        align: "center",
+                        valign: "center",
+                        fill: subtotalFill
+                    });
+                    mergeRange(rowNum, baseCol, rowNum, baseCol + 5, subtotalFill, {
+                        top: thinSide, bottom: thinSide, left: mediumSide, right: mediumSide
+                    });
+                } else {
+                    // Fila vacía de relleno: sin bordes interiores, solo marco exterior del bloque
+                    for (let idx = 0; idx < 6; idx++) {
+                        setCell(rowNum, baseCol + idx, "", {
+                            border: {
+                                top: isFirstRow ? thinSide : noSide,
+                                bottom: isLastRow ? mediumSide : noSide,
+                                left: idx === 0 ? mediumSide : noSide,
+                                right: idx === 5 ? mediumSide : noSide
+                            }
+                        });
+                    }
+                }
+            }
+
+            for (let i = 0; i < totalFilasEstiba; i++) {
+                const r = filaInicioEstiba + i;
+                const esPrimera = i === 0;
+                const esUltima = i === totalFilasEstiba - 1;
+                renderizarCeldaPacking(r, 1, secIzq[i], esPrimera, esUltima);
+                renderizarCeldaPacking(r, 7, secDer[i], esPrimera, esUltima);
+            }
+
+            // FILA SEPARADORA INFERIOR DE BLOQUE DE ESTIBA
+            for (let cc = 1; cc <= 12; cc++) {
+                setCell(filaSepInferior, cc, "", {
+                    border: {
+                        top: mediumSide,
+                        bottom: mediumSide,
+                        left: cc === 1 ? mediumSide : noSide,
+                        right: cc === 12 ? mediumSide : noSide
+                    }
+                });
+            }
+
+            // OBSERVACIONES, CORRECCIÓN INMEDIATA Y FIRMAS
+            setCell(filaObservaciones, 1, "Observaciones:", { fontName: "Arial", bold: true, fontSize: 12, align: "center", valign: "center" });
+            mergeRange(filaObservaciones, 1, filaObservaciones, 2, null, { top: mediumSide, bottom: thinSide, left: mediumSide, right: thinSide });
+            setCell(filaObservaciones, 3, modelo.observaciones, respuestaStyle);
+            mergeRange(filaObservaciones, 3, filaObservaciones, 12, null, { top: mediumSide, bottom: thinSide, left: thinSide, right: mediumSide });
+
+            for (let cc = 1; cc <= 12; cc++) {
+                setCell(filaSepObs, cc, "", {
+                    border: {
+                        top: thinSide,
+                        bottom: thinSide,
+                        left: cc === 1 ? mediumSide : noSide,
+                        right: cc === 12 ? mediumSide : noSide
+                    }
+                });
+            }
+
+            setCell(filaCorreccion, 1, "Correción inmediata:", { fontName: "Arial", bold: true, fontSize: 12, align: "center", valign: "center" });
+            mergeRange(filaCorreccion, 1, filaCorreccion, 2, null, { top: thinSide, bottom: thinSide, left: mediumSide, right: thinSide });
+            setCell(filaCorreccion, 3, modelo.correccionInmediata, respuestaStyle);
+            mergeRange(filaCorreccion, 3, filaCorreccion, 12, null, { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide });
+
+            for (let cc = 1; cc <= 12; cc++) {
+                setCell(filaSepCorr, cc, "", {
+                    border: {
+                        top: thinSide,
+                        bottom: mediumSide,
+                        left: cc === 1 ? mediumSide : noSide,
+                        right: cc === 12 ? mediumSide : noSide
+                    }
+                });
+            }
+
+            for (let cc = 1; cc <= 12; cc++) {
+                setCell(filaLineaFirma, cc, "", {
+                    border: {
+                        top: mediumSide,
+                        bottom: noSide,
+                        left: cc === 1 ? mediumSide : noSide,
+                        right: cc === 12 ? mediumSide : noSide
+                    }
+                });
+            }
+            setCell(filaLineaFirma, 3, modelo.realizadoPor, {
+                ...respuestaStyle,
+                border: { top: mediumSide, bottom: noSide, left: noSide, right: noSide }
+            });
+            mergeRange(filaLineaFirma, 3, filaLineaFirma, 6, null, { top: mediumSide, bottom: noSide, left: noSide, right: noSide });
+
+            setCell(filaLineaFirma, 9, modelo.aprobadoPor, {
+                ...respuestaStyle,
+                border: { top: mediumSide, bottom: noSide, left: noSide, right: noSide }
+            });
+            mergeRange(filaLineaFirma, 9, filaLineaFirma, 11, null, { top: mediumSide, bottom: noSide, left: noSide, right: noSide });
+
+            setCell(filaFirmas, 1, "", { border: { bottom: mediumSide, left: mediumSide } });
+            setCell(filaFirmas, 2, "", { border: { bottom: mediumSide } });
+            setCell(filaFirmas, 3, "REALIZADO POR: ", { fontName: "Arial", bold: false, fontSize: 12, align: "center", valign: "center" });
+            mergeRange(filaFirmas, 3, filaFirmas, 6, null, { top: thinSide, bottom: mediumSide, left: noSide, right: noSide });
+            setCell(filaFirmas, 7, "", { border: { bottom: mediumSide } });
+            setCell(filaFirmas, 8, "", { border: { bottom: mediumSide } });
+            setCell(filaFirmas, 9, "APROBADO POR: ", { fontName: "Arial", bold: false, fontSize: 12, align: "center", valign: "center" });
+            mergeRange(filaFirmas, 9, filaFirmas, 11, null, { top: thinSide, bottom: mediumSide, left: noSide, right: noSide });
+            setCell(filaFirmas, 12, "", { border: { bottom: mediumSide, right: mediumSide } });
+
+            ws["!ref"] = `A1:L${totalFilasHoja}`;
+            ws["!merges"] = merges;
+            ws["!cols"] = [
+                { wch: 15.71 }, { wch: 15.71 }, { wch: 11.71 }, { wch: 13.0 },
+                { wch: 15.71 }, { wch: 13.0 }, { wch: 12.71 }, { wch: 13.0 },
+                { wch: 13.0 }, { wch: 13.0 }, { wch: 20.71 }, { wch: 17.71 }
+            ];
+            ws["!rows"] = Array.from({ length: totalFilasHoja }, (_, idx) => {
+                const r = idx + 1;
+                if (r === 1) return { hpt: 45.6 };
+                if (r === 2) return { hpt: 47.45 };
+                if (r === 3) return { hpt: 25.15 };
+                if (r === 10 || r === 17 || r === filaSepInferior) return { hpt: 5.1 };
+                if (r === 18) return { hpt: 21.0 };
+                if (r === filaLineaFirma) return { hpt: 26.45 };
+                if (r === filaFirmas) return { hpt: 16.5 };
+                return { hpt: 24.95 };
+            });
+
+            ws["!pageSetup"] = {
+                orientation: "portrait",
+                paperSize: 9,
+                fitToWidth: 1,
+                fitToHeight: 1
+            };
+            ws["!sheetPr"] = { pageSetUpPr: { fitToPage: true } };
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "Hoja1");
+
+            const rawXlsxBuffer = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+            const logoData = await obtenerLogoParaPaqueteExcel();
+            const finalBytes = await incrustarLogoEnXlsxArrayBuffer(rawXlsxBuffer, logoData);
+
+            const nombreArchivo = `Reporte_Embarque_${modelo.numEmbarque || modelo.docId}_PM-MAN-APPCC-3-F19.xlsx`;
+            descargarBytesComoArchivo(finalBytes, nombreArchivo);
+        }
+
+        window.descargarExcelAuditable = async function(registroId) {
+            const reg = registrosCache.find(r => r.id === registroId);
+            if (!reg) return;
+
+            try {
+                const modelo = construirModeloAuditableDesdeRegistro(reg);
+                await exportarExcelAuditable(modelo);
+            } catch (err) {
+                console.error("Error generando Excel auditable:", err);
+                alert("Ocurrió un error al generar el archivo Excel auditable.");
+            }
+        };
+
+        window.aprobarEmbarque = function(registroId) {
+            const reg = registrosCache.find(r => r.id === registroId);
+            if (!reg || !perfilActual) return;
+
+            abrirConfirmacion(
+                "Aprobar embarque",
+                `¿Desea aprobar el embarque #${reg.numEmbarque} como ${perfilActual.nombre}?`,
+                "Sí, aprobar",
+                "bg-indigo-600 hover:bg-indigo-700",
+                async () => {
+                    const ahoraIso = new Date().toISOString();
+                    const camposActualizados = {
+                        ...(reg.resumenRaw?.campos || {}),
+                        firma_aprobado: perfilActual.nombre,
+                        aprobado_en: ahoraIso
+                    };
+                    const resumenActualizado = {
+                        ...(reg.resumenRaw || {}),
+                        campos: camposActualizados
+                    };
+
+                    const { error } = await supabase
+                        .from(TABLA_EMBARQUES)
+                        .update({
+                            estado_aprobacion: "APROBADO",
+                            aprobado_por: perfilActual.nombre,
+                            aprobado_en: ahoraIso,
+                            resumen: resumenActualizado
+                        })
+                        .eq("id", registroId);
+
+                    if (error) {
+                        console.error("Error aprobando embarque:", error);
+                        alert("No se pudo aprobar el embarque.");
+                        return;
+                    }
+                    await cargarEmbarquesAdmin();
+                }
+            );
+        };
+
+        window.eliminarEmbarque = function(registroId, numEmbarque) {
+            abrirConfirmacion(
+                "Eliminar registro de embarque",
+                `¿Está seguro de eliminar permanentemente el embarque #${numEmbarque}? Esta acción no se puede deshacer.`,
+                "Eliminar definitivamente",
+                "bg-red-600 hover:bg-red-700",
+                async () => {
+                    const reg = registrosCache.find(r => r.id === registroId);
+                    const paths = (reg?.fotos || [])
+                        .map(f => (typeof f === "object" ? f.path : ""))
+                        .filter(Boolean);
+
+                    if (paths.length > 0) {
+                        await supabase.storage.from(BUCKET_FOTOS).remove(paths);
+                    }
+
+                    const { error } = await supabase
+                        .from(TABLA_EMBARQUES)
+                        .delete()
+                        .eq("id", registroId);
+
+                    if (error) {
+                        console.error("Error eliminando embarque:", error);
+                        alert("No se pudo eliminar el embarque.");
+                        return;
+                    }
+                    await cargarEmbarquesAdmin();
+                }
+            );
+        };
+
+        async function cargarEmbarquesAdmin() {
+            try {
+                const { data, error } = await supabase
+                    .from(TABLA_EMBARQUES)
+                    .select("*")
+                    .order("fecha_iso", { ascending: false })
+                    .order("actualizado_en", { ascending: false })
+                    .limit(400);
+
+                if (error) throw error;
+                registrosCache = (data || []).map(normalizarRegistroFila);
+                renderizarRegistros();
+            } catch (err) {
+                console.error("Error cargando embarques admin:", err);
+                document.getElementById("contenedorRegistros").innerHTML = `
+                    <div class="bg-red-50 border border-red-200 rounded-xl p-6 text-center text-xs font-bold text-red-700">
+                        Error al consultar los embarques en Supabase.
+                    </div>
+                `;
+            }
+        }
+
+        window.cerrarSesion = async function() {
+            if (canalRealtime) {
+                await supabase.removeChannel(canalRealtime);
+            }
+            await cerrarSesionUsuario("login.html");
+        };
+
+        (async () => {
+            perfilActual = await requerirSesionYRol({
+                rolesPermitidos: ["admin"],
+                loginUrl: "login.html",
+                fallbackUrl: "consulta_embarques_inspector_2.html"
+            });
+            if (!perfilActual) return;
+
+            document.getElementById("nombreAdminHeader").innerText = perfilActual.nombre;
+            aplicarAtajoFecha("hoy");
+            await cargarEmbarquesAdmin();
+
+            canalRealtime = supabase
+                .channel("admin-embarques-live")
+                .on(
+                    "postgres_changes",
+                    { event: "*", schema: "public", table: TABLA_EMBARQUES },
+                    () => cargarEmbarquesAdmin()
+                )
+                .subscribe();
+        })();
+    </script>
+</body>
+</html>
