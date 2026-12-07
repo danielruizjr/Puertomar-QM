@@ -528,63 +528,158 @@
             return "";
         }
 
-        // Algoritmo de detección multi-etiqueta basada en reglas y patrones léxicos
+        // Algoritmo de detección multi-etiqueta con novedad principal única + comentario descriptivo lateral
         const REGLAS_CAUSAS_NOVEDAD = [
-            { etiqueta: "CAJAS GOLPEADAS", regex: /\b(golpe\w*|aboll\w*|aplast\w*|deform\w*|hundid\w*|maltrat\w*)\b/i },
-            { etiqueta: "CAJAS SUCIAS", regex: /\b(suci\w*|polvo|tierra|grasa|mugre)\b/i },
-            { etiqueta: "CAJAS MANCHADAS", regex: /\b(manch\w*|machad\w*)\b/i },
-            { etiqueta: "CONTAMINADA", regex: /\b(contamin\w*|plaga\w*|insect\w*|extrano\w*|extraño\w*)\b/i },
-            { etiqueta: "ETIQUETA DESPEGADA", regex: /etiquet\w*\s+(despeg\w*|suelt\w*|caid\w*|caíd\w*)|despeg\w*\s+etiquet\w*/i },
-            { etiqueta: "ETIQUETAS DAÑADAS", regex: /etiquet\w*\s+(danad\w*|dañad\w*|rot\w*|rasgad\w*|ilegibl\w*|borros\w*)|(danad\w*|dañad\w*|rot\w*)\s+etiquet\w*/i },
-            { etiqueta: "SIN CODIFICAR", regex: /\b(sin\s+codific\w*|no\s+codific\w*|falta\s+codific\w*|sin\s+lote|sin\s+fech\w*)\b/i },
-            { etiqueta: "CAJAS HÚMEDAS / MOJADAS", regex: /\b(humed\w*|húmed\w*|mojad\w*|filtr\w*|agua|condens\w*)\b/i },
-            { etiqueta: "CAJAS ROTAS / DETERIORADAS", regex: /\b(rot\w*|rasgad\w*|abiert\w*|fisur\w*|quebrad\w*|deterior\w*|danad\w*|dañad\w*)\b/i },
-            { etiqueta: "NOVEDAD EN SELLOS", regex: /\b(sello\w*|precinto\w*|marchamo\w*)\b/i }
+            {
+                etiqueta: "CAJAS GOLPEADAS",
+                comentario: "Manipulación",
+                regex: /\b(golpe\w*|aboll\w*|aplast\w*|deform\w*|hundid\w*|maltrat\w*)\b/i
+            },
+            {
+                etiqueta: "CAJAS MANCHADAS",
+                comentario: "Producto interno dañado que mancha interna y externamente la caja",
+                regex: /\b(manch\w*|machad\w*)\b/i
+            },
+            {
+                etiqueta: "ENVASES SUCIOS",
+                comentario: "Presencia de suciedad o residuos externos en envases",
+                regex: /\benvas\w*\s+suci\w*\b/i
+            },
+            {
+                etiqueta: "ENVASE OXIDADO",
+                comentario: "Corrosión u oxidación detectada en envases metálicos",
+                regex: /\benvas\w*\s+oxid\w*\b|\boxid\w*\b/i
+            },
+            {
+                etiqueta: "CAJAS SUCIAS",
+                comentario: "Contaminación superficial externa por polvo, grasa o manipulación",
+                regex: /\b(suci\w*|polvo|tierra|grasa|mugre)\b/i
+            },
+            {
+                etiqueta: "CAJA CONTAMINADA",
+                comentario: "Insectos",
+                regex: /\b(contamin\w*|plaga\w*|insect\w*|extrano\w*|extraño\w*)\b/i
+            },
+            {
+                etiqueta: "CAJA CON ETIQUETA DESPEGADA",
+                comentario: "Adhesión deficiente de etiqueta en empaque",
+                regex: /etiquet\w*\s+(despeg\w*|suelt\w*|caid\w*|caíd\w*)|despeg\w*\s+etiquet\w*/i
+            },
+            {
+                etiqueta: "CAJA CON ETIQUETA DAÑADA",
+                comentario: "Etiqueta rota, rasgada o ilegible",
+                regex: /etiquet\w*\s+(danad\w*|dañad\w*|rot\w*|rasgad\w*|ilegibl\w*|borros\w*)|(danad\w*|dañad\w*|rot\w*)\s+etiquet\w*/i
+            },
+            {
+                etiqueta: "CAJA CON PRODUCTO SIN CODIFICAR",
+                comentario: "Ausencia de lote o fecha impresa en el producto interno",
+                regex: /product\w*\s+(sin\s+codific\w*|no\s+codific\w*|falta\s+codific\w*|sin\s+lote|sin\s+fech\w*)/i
+            },
+            {
+                etiqueta: "CAJA SIN CODIFICAR",
+                comentario: "Falta de codificación de lote o fecha en la caja externa",
+                regex: /\b(sin\s+codific\w*|no\s+codific\w*|falta\s+codific\w*|sin\s+lote|sin\s+fech\w*)\b/i
+            },
+            {
+                etiqueta: "CAJAS HÚMEDAS / MOJADAS",
+                comentario: "Exposición a humedad o filtración de agua",
+                regex: /\b(humed\w*|húmed\w*|mojad\w*|filtr\w*|agua|condens\w*)\b/i
+            },
+            {
+                etiqueta: "CAJAS ROTAS / DETERIORADAS",
+                comentario: "Integridad estructural del cartón afectada",
+                regex: /\b(rot\w*|rasgad\w*|abiert\w*|fisur\w*|quebrad\w*|deterior\w*|danad\w*|dañad\w*)\b/i
+            },
+            {
+                etiqueta: "NOVEDAD EN SELLOS",
+                comentario: "Observación en precinto o sello de seguridad",
+                regex: /\b(sello\w*|precinto\w*|marchamo\w*)\b/i
+            }
         ];
+
+        function limpiarCabeceraObservacion(texto) {
+            return String(texto || "")
+                .trim()
+                .replace(/\s+/g, " ")
+                .replace(/^(se\s+)?(observaron|observo|observó|encontraron|encontro|encontró|detectaron|detecto|detectó|evidenciaron|evidencio|evidenció|reportaron|reporto|reportó|notaron|hallaron|presentaron)\s+/i, "")
+                .replace(/^(hubo|existen|hay)\s+/i, "")
+                .replace(/^(?:\d+|x|varias|algunas|ciertas|muchas|pocas)\s+(?:cajas?|pallets?|unidades?|fundas?|sacos?|bolsas?)\s+(?:de\s+)?/i, "")
+                .trim();
+        }
+
+        function segmentarNovedades(textoLimpio) {
+            if (!textoLimpio) return [];
+
+            const partes = textoLimpio
+                .split(/\s*(?:,|;|\.\s+|\s+(?:y|e|ademas|además)\s+|\s+con\s+(?=(?:etiquet\w*|sello\w*|manch\w*|golpe\w*|suci\w*|contamin\w*|oxid\w*|envas\w*|product\w*|sin\s+codific\w*)))\s*/i)
+                .map(p => p.trim())
+                .filter(Boolean);
+
+            const primerToken = partes[0]?.split(/\s+/)[0] || "";
+            const sustantivoBase = /^(cajas?|pallets?|etiquetas?|fundas?|bolsas?|envases?)$/i.test(primerToken)
+                ? primerToken
+                : "";
+
+            return partes.map((parte, idx) => {
+                let p = parte.replace(/[.,;:!?-]+$/g, "").trim();
+                p = p.replace(/^(?:\d+|x|varias|algunas|ciertas|muchas|pocas)\s+(?:cajas?|pallets?|unidades?|fundas?|sacos?|bolsas?)\s+(?:de\s+)?/i, "").trim();
+
+                if (idx > 0 && sustantivoBase && !/\b(cajas?|pallets?|etiquetas?|fundas?|bolsas?|envas\w*|product\w*|sello\w*|codific\w*)\b/i.test(p)) {
+                    p = `${sustantivoBase} ${p}`;
+                }
+                return p;
+            }).filter(Boolean);
+        }
+
+        function clasificarFragmento(fragmento) {
+            const norm = fragmento
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .toLowerCase();
+
+            for (const regla of REGLAS_CAUSAS_NOVEDAD) {
+                if (regla.regex.test(fragmento) || regla.regex.test(norm)) {
+                    return { etiqueta: regla.etiqueta, comentario: regla.comentario };
+                }
+            }
+
+            if (/\betiquet\w*\b/i.test(norm)) {
+                return { etiqueta: "CAJA CON ETIQUETA DAÑADA", comentario: "Observación en etiquetado" };
+            }
+
+            const limpia = fragmento
+                .replace(/^(de\s+|en\s+|los\s+|las\s+|el\s+|la\s+|\d+\s+)/i, "")
+                .trim();
+
+            return {
+                etiqueta: limpia ? limpia.toUpperCase() : "NOVEDAD OBSERVADA",
+                comentario: "Hallazgo puntual reportado en inspección"
+            };
+        }
 
         function detectarCausasIndividuales(textoNovedad) {
             const limpio = String(textoNovedad || "").trim().replace(/\s+/g, " ");
             if (!limpio) return [];
 
-            const normalizado = limpio
-                .normalize("NFD")
-                .replace(/[\u0300-\u036f]/g, "")
-                .toLowerCase();
+            const sinCabecera = limpiarCabeceraObservacion(limpio);
+            const segmentos = segmentarNovedades(sinCabecera);
+            const mapaCausas = new Map();
 
-            const causasDetectadas = new Set();
-
-            REGLAS_CAUSAS_NOVEDAD.forEach(regla => {
-                if (regla.regex.test(limpio) || regla.regex.test(normalizado)) {
-                    causasDetectadas.add(regla.etiqueta);
+            segmentos.forEach(seg => {
+                const clasif = clasificarFragmento(seg);
+                if (!mapaCausas.has(clasif.etiqueta)) {
+                    mapaCausas.set(clasif.etiqueta, clasif);
                 }
             });
 
-            // Si menciona etiquetas en general sin especificar despegada/dañada
-            if (
-                /\betiquet\w*\b/i.test(normalizado) &&
-                !causasDetectadas.has("ETIQUETA DESPEGADA") &&
-                !causasDetectadas.has("ETIQUETAS DAÑADAS")
-            ) {
-                causasDetectadas.add("NOVEDAD EN ETIQUETADO");
+            if (mapaCausas.size === 0) {
+                mapaCausas.set("NOVEDAD OBSERVADA", {
+                    etiqueta: "NOVEDAD OBSERVADA",
+                    comentario: "Hallazgo puntual reportado en inspección"
+                });
             }
 
-            // Respaldo si ninguna palabra clave conocida coincidió
-            if (causasDetectadas.size === 0) {
-                const sinPrefijo = limpio
-                    .replace(/^(se\s+)?(observaron|encontraron|detectaron|evidenciaron|reportaron|notaron|hallaron|presentaron)\s+/i, "")
-                    .replace(/^(hubo|existen|hay)\s+/i, "")
-                    .replace(/^(algunos|varios|ciertos|pocos|muchos|unos|unas|\d+([.,]\d+)?)\s+/i, "")
-                    .replace(/[.,;:!?-]+$/g, "")
-                    .trim();
-
-                if (sinPrefijo) {
-                    causasDetectadas.add(sinPrefijo.toUpperCase());
-                } else {
-                    causasDetectadas.add("NOVEDAD OBSERVADA");
-                }
-            }
-
-            return [...causasDetectadas];
+            return [...mapaCausas.values()];
         }
 
         function evaluarNovedadFila(row, resumen, campos) {
@@ -602,7 +697,7 @@
             return {
                 estado: "Novedad",
                 causasNovedad: causas,
-                categoriaNovedad: causas.join(" • "),
+                categoriaNovedad: causas.map(c => c.etiqueta).join(" • "),
                 observacion: textoManual
             };
         }
@@ -998,11 +1093,12 @@
             let totalHallazgos = 0;
 
             conNovedad.forEach(item => {
-                item.causasNovedad.forEach(causa => {
-                    if (!conteo[causa]) {
-                        conteo[causa] = { count: 0, ejemplo: item.observacion };
+                item.causasNovedad.forEach(causaObj => {
+                    const clave = causaObj.etiqueta;
+                    if (!conteo[clave]) {
+                        conteo[clave] = { count: 0, comentario: causaObj.comentario };
                     }
-                    conteo[causa].count++;
+                    conteo[clave].count++;
                     totalHallazgos++;
                 });
             });
@@ -1012,14 +1108,16 @@
             container.innerHTML = ordenado.map(([causa, info], idx) => {
                 const pct = totalHallazgos > 0 ? Math.round((info.count / totalHallazgos) * 100) : 0;
                 return `
-                    <div class="p-2.5 bg-amber-50/70 border border-amber-200 rounded-lg space-y-1">
-                        <div class="flex justify-between items-center text-xs">
-                            <span class="font-bold text-slate-800">${idx + 1}. ${causa}</span>
-                            <span class="px-2 py-0.5 bg-amber-500 text-white font-extrabold rounded text-[11px]">
+                    <div class="p-2.5 bg-amber-50/70 border border-amber-200 rounded-lg">
+                        <div class="flex justify-between items-center gap-2 text-xs">
+                            <span class="font-bold text-slate-800">
+                                ${idx + 1}. ${causa}
+                                <span class="font-normal text-slate-600 italic">(${info.comentario})</span>
+                            </span>
+                            <span class="px-2 py-0.5 bg-amber-500 text-white font-extrabold rounded text-[11px] shrink-0">
                                 ${info.count} (${pct}%)
                             </span>
                         </div>
-                        <p class="text-[11px] text-slate-600 italic">"${info.ejemplo}"</p>
                     </div>
                 `;
             }).join("");
