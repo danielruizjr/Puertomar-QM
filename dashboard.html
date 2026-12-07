@@ -183,11 +183,15 @@
         })();
 
         window.abrirArea = function(area) {
-            if (!perfilActual || area !== "embarques") return;
-            if (perfilActual.rol === "admin") {
-                window.location.href = "selector_embarques_admin.html";
-            } else {
-                window.location.href = "consulta_embarques_inspector.html";
+            if (!perfilActual || !area) return;
+            if (area === "embarques") {
+                if (perfilActual.rol === "admin") {
+                    window.location.href = "selector_embarques_admin.html";
+                } else {
+                    window.location.href = "consulta_embarques_inspector.html";
+                }
+            } else if (area === "recepcion") {
+                window.location.href = "recepcion_materiales_inspector.html";
             }
         };
 
