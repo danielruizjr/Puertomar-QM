@@ -283,17 +283,17 @@
             cerrarSesionUsuario
         } from "./usuarios.js";
 
-        const STORAGE_PRODUCTOS_KEY = "puertomar_sugerencias_productos_etiquetas";
+        const STORAGE_PRODUCTOS_KEY = "puertomar_sugerencias_productos_etiquetas_v2";
         const STORAGE_PROVEEDORES_KEY = "puertomar_sugerencias_proveedores_etiquetas";
         const STORAGE_RECEPCIONES_KEY = "puertomar_recepciones_materiales_cache";
 
         const PROVEEDORES_BASE = ["AGRAPH", "LITOTEC", "TECNIPRINT"];
         const PRODUCTOS_BASE = [
-            "ETIQUETA LOMOS DE ATÚN EN ACEITE",
-            "ETIQUETA LOMOS DE ATÚN EN AGUA",
-            "ETIQUETA SARDINA EN SALSA DE TOMATE",
-            "ETIQUETA SARDINA EN ACEITE",
-            "ETIQUETA ENSALADA DE ATÚN"
+            "+ MÁS DEL M",
+            "3 LEAVES - TU",
+            "A MAR - LOM",
+            "SABOR DEL P",
+            "TIGO - LOMO"
         ];
 
         const DEFECTOS_CRITICOS = [
@@ -371,15 +371,45 @@
             return Number.isFinite(num) ? num : null;
         }
 
+        function deduplicarMayusculas(lista) {
+            const set = new Set();
+            const out = [];
+            (lista || []).forEach(item => {
+                const limpio = String(item || "").trim().toUpperCase();
+                if (limpio && !set.has(limpio)) {
+                    set.add(limpio);
+                    out.push(limpio);
+                }
+            });
+            return out;
+        }
+
         function cargarCatalogosSugerencias() {
             try {
                 const prodLocal = JSON.parse(localStorage.getItem(STORAGE_PRODUCTOS_KEY) || "[]");
                 const provLocal = JSON.parse(localStorage.getItem(STORAGE_PROVEEDORES_KEY) || "[]");
-                sugerenciasProductos = deduplicarMayusculas([...PRODUCTOS_BASE, ...(Array.isArray(prodLocal) ? prodLocal : [])]);
-                sugerenciasProveedores = deduplicarMayusculas([...PROVEEDORES_BASE, ...(Array.isArray(provLocal) ? provLocal : [])]);
+                sugerenciasProductos = deduplicarMayusculas([
+                    ...PRODUCTOS_BASE,
+                    ...(Array.isArray(prodLocal) ? prodLocal : [])
+                ]);
+                sugerenciasProveedores = deduplicarMayusculas([
+                    ...PROVEEDORES_BASE,
+                    ...(Array.isArray(provLocal) ? provLocal : [])
+                ]);
             } catch (_) {
                 sugerenciasProductos = [...PRODUCTOS_BASE];
                 sugerenciasProveedores = [...PROVEEDORES_BASE];
+            }
+        }
+
+        function cargarRegistrosLocales() {
+            try {
+                const guardados = JSON.parse(localStorage.getItem(STORAGE_RECEPCIONES_KEY) || "[]");
+                if (Array.isArray(guardados)) {
+                    registrosCache = guardados;
+                }
+            } catch (_) {
+                registrosCache = [];
             }
         }
 
@@ -399,19 +429,6 @@
                     localStorage.setItem(STORAGE_PROVEEDORES_KEY, JSON.stringify(sugerenciasProveedores));
                 }
             } catch (_) {}
-        }
-
-        function deduplicarMayusculas(lista) {
-            const set = new Set();
-            const out = [];
-            (lista || []).forEach(item => {
-                const limpio = String(item || "").trim().toUpperCase();
-                if (limpio && !set.has(limpio)) {
-                    set.add(limpio);
-                    out.push(limpio);
-                }
-            });
-            return out;
         }
 
         function registrarEnCatalogo(tipo, valor) {
@@ -517,7 +534,7 @@
                                 Control de Recepción — Etiquetas
                             </h3>
                         </div>
-                        <span class="px-3 py-1 rounded-full text-[11px] font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300 self-start sm:self-center">
+                        <span id="badgeEstadoEtiquetas" class="px-3 py-1 rounded-full text-[11px] font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300 self-start sm:self-center">
                             En Proceso
                         </span>
                     </div>
@@ -531,8 +548,8 @@
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                                 <div>
-                                    <label class="block font-bold text-slate-700 mb-1">FECHA: *</label>
-                                    <input type="date" id="etq_fecha" value="${hoyIso}"
+                                    <label class="block font-bold text-slate-700 mb-1">FECHA DE INSPECCIÓN: *</label>
+                                    <input type="date" id="etq_fecha_inspeccion" value="${hoyIso}"
                                         class="w-full border border-slate-300 p-2 rounded-lg bg-white font-semibold">
                                 </div>
                                 <div>
@@ -774,6 +791,18 @@
                         </div>
                     </section>
 
+                    <!-- BOTONES GUARDAR Y CERRAR PUNTO DE INSPECCIÓN -->
+                    <section class="bg-white border border-slate-200 rounded-xl p-4 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-end gap-3">
+                        <button type="button" id="btnGuardarEtiquetas" onclick="guardarPuntoInspeccionEtiquetas('En Proceso')"
+                            class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold uppercase rounded-lg shadow transition cursor-pointer">
+                            Guardar
+                        </button>
+                        <button type="button" id="btnCerrarEtiquetas" onclick="guardarPuntoInspeccionEtiquetas('Cerrado')"
+                            class="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold uppercase rounded-lg shadow transition cursor-pointer">
+                            Cerrar punto de inspección
+                        </button>
+                    </section>
+
                 </form>
             `;
         }
@@ -873,7 +902,6 @@
                 return;
             }
 
-            // Tolerancia de ±1.0 mm = ±0.10 cm; alerta si excede ±1.0 mm o ±1.5 mm (±0.15 cm)
             const diffMm = Math.abs(valorMuestra - valorRef) * 10;
             const diffMmRedondeado = Number(diffMm.toFixed(2));
 
@@ -906,6 +934,99 @@
                 evaluarIndicadorMuestra(i, "largo");
                 evaluarIndicadorMuestra(i, "ancho");
                 evaluarIndicadorMuestra(i, "traslape");
+            }
+        };
+
+        window.guardarPuntoInspeccionEtiquetas = async function(nuevoEstado = "En Proceso") {
+            const fechaInspeccion = document.getElementById("etq_fecha_inspeccion")?.value || "";
+            const fechaRecepcion = document.getElementById("etq_fecha_recepcion")?.value || "";
+            const producto = (document.getElementById("etq_producto")?.value || "").trim().toUpperCase();
+            const cantidad = parseInt(document.getElementById("etq_cantidad")?.value || "0", 10) || 0;
+            const proveedor = (document.getElementById("etq_proveedor")?.value || "").trim().toUpperCase();
+            const loteProveedor = (document.getElementById("etq_lote_proveedor")?.value || "").trim().toUpperCase();
+            const fechaProduccion = document.getElementById("etq_fecha_produccion")?.value || "";
+
+            if (!fechaInspeccion || !fechaRecepcion || !producto || !proveedor || !loteProveedor || !fechaProduccion) {
+                alert("Completa los campos obligatorios: Fecha de inspección, Fecha de recepción, Producto, Proveedor, Lote proveedor y Fecha de producción.");
+                return;
+            }
+
+            if (nuevoEstado === "Cerrado") {
+                const confirmar = confirm("¿Deseas cerrar este punto de inspección? Una vez cerrado quedará marcado como Cerrado.");
+                if (!confirmar) return;
+            }
+
+            registrarEnCatalogo("producto", producto);
+            registrarEnCatalogo("proveedor", proveedor);
+
+            const totalCriticos = estadoEtiquetas.criticos.reduce((a, b) => a + (Number(b) || 0), 0);
+            const totalMayores = estadoEtiquetas.mayores.reduce((a, b) => a + (Number(b) || 0), 0);
+            const totalMenores = estadoEtiquetas.menores.reduce((a, b) => a + (Number(b) || 0), 0);
+
+            const registro = {
+                id: `PI-ETQ-${Date.now()}`,
+                categoria: "EMPAQUE",
+                material: "ETIQUETAS",
+                fechaIso: fechaInspeccion,
+                fechaInspeccion,
+                fechaRecepcion,
+                producto,
+                cantidad,
+                proveedor,
+                lote: loteProveedor,
+                fechaProduccion,
+                medidasReferencia: {
+                    largo: parsearNumeroDecimal(document.getElementById("med_ref_largo")?.value),
+                    ancho: parsearNumeroDecimal(document.getElementById("med_ref_ancho")?.value),
+                    traslape: parsearNumeroDecimal(document.getElementById("med_ref_traslape")?.value)
+                },
+                defectos: {
+                    criticos: DEFECTOS_CRITICOS.map((nombre, idx) => ({
+                        nombre,
+                        cantidad: Number(estadoEtiquetas.criticos[idx] || 0)
+                    })),
+                    mayores: DEFECTOS_MAYORES.map((nombre, idx) => ({
+                        nombre,
+                        cantidad: Number(estadoEtiquetas.mayores[idx] || 0)
+                    })),
+                    menores: DEFECTOS_MENORES.map((nombre, idx) => ({
+                        nombre,
+                        cantidad: Number(estadoEtiquetas.menores[idx] || 0)
+                    })),
+                    totalCriticos,
+                    totalMayores,
+                    totalMenores
+                },
+                muestras: estadoEtiquetas.muestras.map((m, i) => ({
+                    muestra: i + 1,
+                    largo: parsearNumeroDecimal(m.largo),
+                    ancho: parsearNumeroDecimal(m.ancho),
+                    traslape: parsearNumeroDecimal(m.traslape)
+                })),
+                pruebaLlenado: estadoEtiquetas.pruebaLlenado,
+                observaciones: (document.getElementById("etq_observaciones")?.value || "").trim().toUpperCase(),
+                inspector: perfilActual?.nombre || "INSPECTOR CALIDAD",
+                aprobadoPor: "",
+                estado: nuevoEstado
+            };
+
+            registrosCache = [registro, ...registrosCache];
+            localStorage.setItem(STORAGE_RECEPCIONES_KEY, JSON.stringify(registrosCache));
+
+            try {
+                await supabase.from("recepciones_materiales").insert([registro]);
+            } catch (_) {}
+
+            if (nuevoEstado === "Cerrado") {
+                alert("Punto de inspección cerrado y guardado correctamente.");
+                volverAConsulta();
+            } else {
+                const badge = document.getElementById("badgeEstadoEtiquetas");
+                if (badge) {
+                    badge.innerText = "En Proceso (Guardado)";
+                }
+                renderizarRegistros();
+                alert("Punto de inspección guardado en estado En Proceso.");
             }
         };
 
@@ -983,6 +1104,7 @@
                 if (texto) {
                     const bolsa = [
                         reg.material || "",
+                        reg.producto || "",
                         reg.proveedor || "",
                         reg.lote || "",
                         reg.guia || "",
@@ -1001,7 +1123,41 @@
                         No hay puntos de inspección registrados con los filtros seleccionados.
                     </div>
                 `;
+                return;
             }
+
+            contenedor.innerHTML = filtrados.map(reg => {
+                const esCerrado = reg.estado === "Cerrado";
+                const badgeCls = esCerrado
+                    ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                    : "bg-amber-100 text-amber-800 border-amber-300";
+                const fechaFmt = formatearFechaEcuador ? formatearFechaEcuador(reg.fechaInspeccion) : reg.fechaInspeccion;
+
+                return `
+                    <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-black text-slate-900 uppercase">${reg.material || "ETIQUETAS"}</span>
+                                <span class="text-slate-400">•</span>
+                                <span class="font-bold text-sky-800 uppercase">${reg.producto || ""}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${badgeCls}">
+                                    ${reg.estado}
+                                </span>
+                            </div>
+                            <p class="text-slate-600">
+                                <b>Fecha Insp.:</b> ${fechaFmt} &nbsp;|&nbsp;
+                                <b>Proveedor:</b> ${reg.proveedor || "—"} &nbsp;|&nbsp;
+                                <b>Lote:</b> ${reg.lote || "—"} &nbsp;|&nbsp;
+                                <b>Cant.:</b> ${reg.cantidad ?? 0}
+                            </p>
+                        </div>
+                        <div class="text-[11px] text-slate-500 font-semibold sm:text-right">
+                            <div>Defectos C/M/m: <b>${reg.defectos?.totalCriticos ?? 0}</b> / <b>${reg.defectos?.totalMayores ?? 0}</b> / <b>${reg.defectos?.totalMenores ?? 0}</b></div>
+                            <div>Llenado: <b>${reg.pruebaLlenado || "Cumple"}</b></div>
+                        </div>
+                    </div>
+                `;
+            }).join("");
         };
 
         window.abrirNuevoPuntoInspeccion = function() {
@@ -1085,6 +1241,7 @@
 
             document.getElementById("nombreInspectorHeader").innerText = perfilActual.nombre;
             cargarCatalogosSugerencias();
+            cargarRegistrosLocales();
             aplicarAtajoFecha("hoy");
             await cargarCatalogosDesdeSupabase();
         })();
