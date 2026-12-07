@@ -234,11 +234,11 @@
 
         </section>
 
-        <!-- FILA CENTRAL: EVOLUCIÓN TEMPORAL + TOP CAUSAS DE NOVEDAD -->
+        <!-- FILA CENTRAL: EVOLUCIÓN TEMPORAL -->
         <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
 
-            <!-- Gráfico de Barras por Periodo (7 cols) -->
-            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col justify-between">
+            <!-- Gráfico de Barras por Periodo -->
+            <div class="lg:col-span-12 bg-white border border-slate-200 rounded-xl p-4 shadow-xs flex flex-col justify-between">
                 <div>
                     <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
                         <div>
@@ -253,16 +253,6 @@
 
                     <div id="graficoPeriodos" class="space-y-3"></div>
                 </div>
-            </div>
-
-            <!-- Top Causas de Novedad en Observaciones (5 cols) -->
-            <div class="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
-                <div class="mb-3">
-                    <h2 class="text-sm font-extrabold text-slate-900 uppercase">Top Causas de Novedad (Observaciones)</h2>
-                    <p class="text-[11px] text-slate-500">Hallazgos puntuales reportados en contenedores embarcados</p>
-                </div>
-
-                <div id="listaNovedades" class="space-y-2.5"></div>
             </div>
 
         </section>
@@ -528,176 +518,19 @@
             return "";
         }
 
-        // Algoritmo de detección multi-etiqueta con novedad principal única + comentario descriptivo lateral
-        const REGLAS_CAUSAS_NOVEDAD = [
-            {
-                etiqueta: "CAJAS GOLPEADAS",
-                comentario: "Manipulación",
-                regex: /\b(golpe\w*|aboll\w*|aplast\w*|deform\w*|hundid\w*|maltrat\w*)\b/i
-            },
-            {
-                etiqueta: "CAJAS MANCHADAS",
-                comentario: "Producto interno dañado que mancha interna y externamente la caja",
-                regex: /\b(manch\w*|machad\w*)\b/i
-            },
-            {
-                etiqueta: "ENVASES SUCIOS",
-                comentario: "Presencia de suciedad o residuos externos en envases",
-                regex: /\benvas\w*\s+suci\w*\b/i
-            },
-            {
-                etiqueta: "ENVASE OXIDADO",
-                comentario: "Corrosión u oxidación detectada en envases metálicos",
-                regex: /\benvas\w*\s+oxid\w*\b|\boxid\w*\b/i
-            },
-            {
-                etiqueta: "CAJAS SUCIAS",
-                comentario: "Contaminación superficial externa por polvo, grasa o manipulación",
-                regex: /\b(suci\w*|polvo|tierra|grasa|mugre)\b/i
-            },
-            {
-                etiqueta: "CAJA CONTAMINADA",
-                comentario: "Insectos",
-                regex: /\b(contamin\w*|plaga\w*|insect\w*|extrano\w*|extraño\w*)\b/i
-            },
-            {
-                etiqueta: "CAJA CON ETIQUETA DESPEGADA",
-                comentario: "Adhesión deficiente de etiqueta en empaque",
-                regex: /etiquet\w*\s+(despeg\w*|suelt\w*|caid\w*|caíd\w*)|despeg\w*\s+etiquet\w*/i
-            },
-            {
-                etiqueta: "CAJA CON ETIQUETA DAÑADA",
-                comentario: "Etiqueta rota, rasgada o ilegible",
-                regex: /etiquet\w*\s+(danad\w*|dañad\w*|rot\w*|rasgad\w*|ilegibl\w*|borros\w*)|(danad\w*|dañad\w*|rot\w*)\s+etiquet\w*/i
-            },
-            {
-                etiqueta: "CAJA CON PRODUCTO SIN CODIFICAR",
-                comentario: "Ausencia de lote o fecha impresa en el producto interno",
-                regex: /product\w*\s+(sin\s+codific\w*|no\s+codific\w*|falta\s+codific\w*|sin\s+lote|sin\s+fech\w*)/i
-            },
-            {
-                etiqueta: "CAJA SIN CODIFICAR",
-                comentario: "Falta de codificación de lote o fecha en la caja externa",
-                regex: /\b(sin\s+codific\w*|no\s+codific\w*|falta\s+codific\w*|sin\s+lote|sin\s+fech\w*)\b/i
-            },
-            {
-                etiqueta: "CAJAS HÚMEDAS / MOJADAS",
-                comentario: "Exposición a humedad o filtración de agua",
-                regex: /\b(humed\w*|húmed\w*|mojad\w*|filtr\w*|agua|condens\w*)\b/i
-            },
-            {
-                etiqueta: "CAJAS ROTAS / DETERIORADAS",
-                comentario: "Integridad estructural del cartón afectada",
-                regex: /\b(rot\w*|rasgad\w*|abiert\w*|fisur\w*|quebrad\w*|deterior\w*|danad\w*|dañad\w*)\b/i
-            },
-            {
-                etiqueta: "NOVEDAD EN SELLOS",
-                comentario: "Observación en precinto o sello de seguridad",
-                regex: /\b(sello\w*|precinto\w*|marchamo\w*)\b/i
-            }
-        ];
-
-        function limpiarCabeceraObservacion(texto) {
-            return String(texto || "")
-                .trim()
-                .replace(/\s+/g, " ")
-                .replace(/^(se\s+)?(observaron|observo|observó|encontraron|encontro|encontró|detectaron|detecto|detectó|evidenciaron|evidencio|evidenció|reportaron|reporto|reportó|notaron|hallaron|presentaron)\s+/i, "")
-                .replace(/^(hubo|existen|hay)\s+/i, "")
-                .replace(/^(?:\d+|x|varias|algunas|ciertas|muchas|pocas)\s+(?:cajas?|pallets?|unidades?|fundas?|sacos?|bolsas?)\s+(?:de\s+)?/i, "")
-                .trim();
-        }
-
-        function segmentarNovedades(textoLimpio) {
-            if (!textoLimpio) return [];
-
-            const partes = textoLimpio
-                .split(/\s*(?:,|;|\.\s+|\s+(?:y|e|ademas|además)\s+|\s+con\s+(?=(?:etiquet\w*|sello\w*|manch\w*|golpe\w*|suci\w*|contamin\w*|oxid\w*|envas\w*|product\w*|sin\s+codific\w*)))\s*/i)
-                .map(p => p.trim())
-                .filter(Boolean);
-
-            const primerToken = partes[0]?.split(/\s+/)[0] || "";
-            const sustantivoBase = /^(cajas?|pallets?|etiquetas?|fundas?|bolsas?|envases?)$/i.test(primerToken)
-                ? primerToken
-                : "";
-
-            return partes.map((parte, idx) => {
-                let p = parte.replace(/[.,;:!?-]+$/g, "").trim();
-                p = p.replace(/^(?:\d+|x|varias|algunas|ciertas|muchas|pocas)\s+(?:cajas?|pallets?|unidades?|fundas?|sacos?|bolsas?)\s+(?:de\s+)?/i, "").trim();
-
-                if (idx > 0 && sustantivoBase && !/\b(cajas?|pallets?|etiquetas?|fundas?|bolsas?|envas\w*|product\w*|sello\w*|codific\w*)\b/i.test(p)) {
-                    p = `${sustantivoBase} ${p}`;
-                }
-                return p;
-            }).filter(Boolean);
-        }
-
-        function clasificarFragmento(fragmento) {
-            const norm = fragmento
-                .normalize("NFD")
-                .replace(/[\u0300-\u036f]/g, "")
-                .toLowerCase();
-
-            for (const regla of REGLAS_CAUSAS_NOVEDAD) {
-                if (regla.regex.test(fragmento) || regla.regex.test(norm)) {
-                    return { etiqueta: regla.etiqueta, comentario: regla.comentario };
-                }
-            }
-
-            if (/\betiquet\w*\b/i.test(norm)) {
-                return { etiqueta: "CAJA CON ETIQUETA DAÑADA", comentario: "Observación en etiquetado" };
-            }
-
-            const limpia = fragmento
-                .replace(/^(de\s+|en\s+|los\s+|las\s+|el\s+|la\s+|\d+\s+)/i, "")
-                .trim();
-
-            return {
-                etiqueta: limpia ? limpia.toUpperCase() : "NOVEDAD OBSERVADA",
-                comentario: "Hallazgo puntual reportado en inspección"
-            };
-        }
-
-        function detectarCausasIndividuales(textoNovedad) {
-            const limpio = String(textoNovedad || "").trim().replace(/\s+/g, " ");
-            if (!limpio) return [];
-
-            const sinCabecera = limpiarCabeceraObservacion(limpio);
-            const segmentos = segmentarNovedades(sinCabecera);
-            const mapaCausas = new Map();
-
-            segmentos.forEach(seg => {
-                const clasif = clasificarFragmento(seg);
-                if (!mapaCausas.has(clasif.etiqueta)) {
-                    mapaCausas.set(clasif.etiqueta, clasif);
-                }
-            });
-
-            if (mapaCausas.size === 0) {
-                mapaCausas.set("NOVEDAD OBSERVADA", {
-                    etiqueta: "NOVEDAD OBSERVADA",
-                    comentario: "Hallazgo puntual reportado en inspección"
-                });
-            }
-
-            return [...mapaCausas.values()];
-        }
-
         function evaluarNovedadFila(row, resumen, campos) {
             const textoManual = extraerTextoNovedadManual(resumen, campos);
             if (!textoManual) {
                 return {
                     estado: "OK",
-                    causasNovedad: [],
                     categoriaNovedad: null,
                     observacion: campos.observacionesAuto || "Sin novedades observadas."
                 };
             }
 
-            const causas = detectarCausasIndividuales(textoManual);
             return {
                 estado: "Novedad",
-                causasNovedad: causas,
-                categoriaNovedad: causas.map(c => c.etiqueta).join(" • "),
+                categoriaNovedad: textoManual,
                 observacion: textoManual
             };
         }
@@ -753,7 +586,6 @@
                 cajas: calcularTotalCajas(row, resumen),
                 minutos: calcularMinutosCarga(horaInicio, horaFinal),
                 estado: nov.estado,
-                causasNovedad: nov.causasNovedad,
                 categoriaNovedad: nov.categoriaNovedad,
                 observacion: nov.observacion
             };
@@ -968,7 +800,6 @@
 
             renderTarjetasKPI(filtrados);
             renderGraficoPeriodos(filtrados);
-            renderTopNovedades(filtrados);
             renderDestinosYClientes(filtrados);
             renderTablaDetalle(filtrados);
         };
@@ -1070,53 +901,6 @@
                             <div style="width: ${wNov}%" class="bg-amber-500 h-full flex items-center justify-center text-[10px] font-bold text-white transition-all">
                                 ${info.nov > 0 ? info.nov : ""}
                             </div>
-                        </div>
-                    </div>
-                `;
-            }).join("");
-        }
-
-        function renderTopNovedades(data) {
-            const container = document.getElementById("listaNovedades");
-            const conNovedad = data.filter(d => d.estado === "Novedad" && (d.causasNovedad || []).length > 0);
-
-            if (conNovedad.length === 0) {
-                container.innerHTML = `
-                    <div class="p-4 bg-emerald-50 border border-emerald-200 rounded-lg text-center text-xs text-emerald-800 font-semibold">
-                        0 novedades observadas en el segmento filtrado. Todos los contenedores salieron sin observaciones.
-                    </div>
-                `;
-                return;
-            }
-
-            const conteo = {};
-            let totalHallazgos = 0;
-
-            conNovedad.forEach(item => {
-                item.causasNovedad.forEach(causaObj => {
-                    const clave = causaObj.etiqueta;
-                    if (!conteo[clave]) {
-                        conteo[clave] = { count: 0, comentario: causaObj.comentario };
-                    }
-                    conteo[clave].count++;
-                    totalHallazgos++;
-                });
-            });
-
-            const ordenado = Object.entries(conteo).sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0], "es"));
-
-            container.innerHTML = ordenado.map(([causa, info], idx) => {
-                const pct = totalHallazgos > 0 ? Math.round((info.count / totalHallazgos) * 100) : 0;
-                return `
-                    <div class="p-2.5 bg-amber-50/70 border border-amber-200 rounded-lg">
-                        <div class="flex justify-between items-center gap-2 text-xs">
-                            <span class="font-bold text-slate-800">
-                                ${idx + 1}. ${causa}
-                                <span class="font-normal text-slate-600 italic">(${info.comentario})</span>
-                            </span>
-                            <span class="px-2 py-0.5 bg-amber-500 text-white font-extrabold rounded text-[11px] shrink-0">
-                                ${info.count} (${pct}%)
-                            </span>
                         </div>
                     </div>
                 `;
@@ -1292,7 +1076,7 @@
                     <td class="p-2">
                         ${e.estado === "OK"
                             ? `<span class="px-2 py-0.5 bg-emerald-100 text-emerald-800 font-bold rounded text-[10px]">✓ OK</span>`
-                            : `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold rounded text-[10px]">⚠ ${e.categoriaNovedad}</span>
+                            : `<span class="px-2 py-0.5 bg-amber-100 text-amber-800 font-bold rounded text-[10px]">⚠ Novedad</span>
                                <p class="text-[10px] text-slate-600 mt-0.5">${e.observacion}</p>`
                         }
                     </td>
