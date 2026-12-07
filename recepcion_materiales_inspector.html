@@ -49,10 +49,9 @@
     <!-- CONTENEDOR PRINCIPAL -->
     <main class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-6 space-y-4">
 
-        <!-- VISTA 1: CONSULTA DE RECEPCIONES (ESTILO CONSULTA EMBARQUES INSPECTOR) -->
+        <!-- VISTA 1: CONSULTA DE RECEPCIONES -->
         <div id="vistaConsulta" class="space-y-4">
 
-            <!-- CABECERA + BOTÓN NUEVO PUNTO DE INSPECCIÓN -->
             <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
                     <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 uppercase">
@@ -68,7 +67,6 @@
                 </button>
             </div>
 
-            <!-- FILTROS DE BÚSQUEDA -->
             <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex flex-wrap items-center gap-1.5">
@@ -120,14 +118,12 @@
                 </div>
             </section>
 
-            <!-- LISTADO DE REGISTROS -->
             <section id="contenedorRegistros" class="space-y-3">
                 <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
                     No hay puntos de inspección registrados aún. Haz clic en <b>+ Nuevo punto de inspección</b> para comenzar.
                 </div>
             </section>
 
-            <!-- BARRA DE PAGINACIÓN INFERIOR -->
             <nav id="barraPaginacion" aria-label="Paginación de recepciones"
                  class="hidden bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
             </nav>
@@ -137,7 +133,6 @@
         <!-- VISTA 2: FLUJO NUEVO PUNTO DE INSPECCIÓN -->
         <div id="vistaNuevoPunto" class="hidden space-y-4">
 
-            <!-- CABECERA DEL FLUJO -->
             <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div class="space-y-0.5">
                     <div class="flex items-center gap-2 flex-wrap">
@@ -156,10 +151,8 @@
                 </button>
             </div>
 
-            <!-- PASO 1: DOS TARJETAS (MATERIAL DE EMPAQUE / INSUMOS) -->
+            <!-- PASO 1: DOS TARJETAS -->
             <section id="pasoCategorias" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
-
-                <!-- TARJETA 1: MATERIAL DE EMPAQUE -->
                 <button type="button" onclick="seleccionarCategoria('EMPAQUE')"
                     class="group bg-white border-2 border-slate-200 hover:border-sky-500 rounded-2xl p-5 sm:p-6 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-4 text-left cursor-pointer">
                     <div class="space-y-3">
@@ -173,7 +166,6 @@
                                 Disponible
                             </span>
                         </div>
-
                         <div>
                             <h2 class="text-base sm:text-lg font-black text-slate-900 group-hover:text-sky-700 uppercase transition">
                                 Material de Empaque
@@ -183,14 +175,12 @@
                             </p>
                         </div>
                     </div>
-
                     <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-sky-700">
                         <span>Seleccionar material de empaque</span>
                         <span class="group-hover:translate-x-1 transition-transform">&rarr;</span>
                     </div>
                 </button>
 
-                <!-- TARJETA 2: INSUMOS (EN STAND BY) -->
                 <div aria-disabled="true"
                     class="bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl p-5 sm:p-6 opacity-75 flex flex-col justify-between gap-4 text-left select-none cursor-not-allowed">
                     <div class="space-y-3">
@@ -204,7 +194,6 @@
                                 Stand By
                             </span>
                         </div>
-
                         <div>
                             <h2 class="text-base sm:text-lg font-black text-slate-700 uppercase">
                                 Insumos
@@ -214,13 +203,11 @@
                             </p>
                         </div>
                     </div>
-
                     <div class="pt-3 border-t border-slate-200/80 flex items-center justify-between text-xs font-bold text-slate-400">
                         <span>En stand by por el momento</span>
                         <span>—</span>
                     </div>
                 </div>
-
             </section>
 
             <!-- PASO 2: OPCIONES DE MATERIAL DE EMPAQUE -->
@@ -231,7 +218,7 @@
                             Material de Empaque
                         </h2>
                         <p class="text-xs text-slate-500">
-                            Selecciona el tipo de material para preparar el punto de inspección.
+                            Selecciona el tipo de material para configurar el punto de inspección.
                         </p>
                     </div>
                     <button type="button" onclick="mostrarCategorias()"
@@ -275,8 +262,8 @@
                     </button>
                 </div>
 
-                <!-- CONTENEDOR VACÍO HASTA AJUSTAR DATOS DEL PUNTO DE INSPECCIÓN -->
-                <div id="contenedorDatosPuntoInspeccion" class="hidden"></div>
+                <!-- CONTENEDOR DINÁMICO DEL PUNTO DE INSPECCIÓN -->
+                <div id="contenedorDatosPuntoInspeccion" class="hidden pt-4 border-t border-slate-200"></div>
             </section>
 
         </div>
@@ -291,13 +278,68 @@
     <script type="module">
         import {
             supabase,
+            formatearFechaEcuador,
             requerirSesionYRol,
             cerrarSesionUsuario
         } from "./usuarios.js";
 
+        const STORAGE_PRODUCTOS_KEY = "puertomar_sugerencias_productos_etiquetas";
+        const STORAGE_PROVEEDORES_KEY = "puertomar_sugerencias_proveedores_etiquetas";
+        const STORAGE_RECEPCIONES_KEY = "puertomar_recepciones_materiales_cache";
+
+        const PROVEEDORES_BASE = ["AGRAPH", "LITOTEC", "TECNIPRINT"];
+        const PRODUCTOS_BASE = [
+            "ETIQUETA LOMOS DE ATÚN EN ACEITE",
+            "ETIQUETA LOMOS DE ATÚN EN AGUA",
+            "ETIQUETA SARDINA EN SALSA DE TOMATE",
+            "ETIQUETA SARDINA EN ACEITE",
+            "ETIQUETA ENSALADA DE ATÚN"
+        ];
+
+        const DEFECTOS_CRITICOS = [
+            "Lengüeta despegada",
+            "Liner despegado",
+            "Delaminación",
+            "Color fuera de especificaciones",
+            "Texto ilegible o incorrecto",
+            "Perforación",
+            "Impresión incompleta, movida, ilegible",
+            "Otros"
+        ];
+
+        const DEFECTOS_MAYORES = [
+            "Descuadre",
+            "Mancha",
+            "Liner interior o exterior partido",
+            "Otros"
+        ];
+
+        const DEFECTOS_MENORES = [
+            "Exceso de goma",
+            "Variación de tono",
+            "Otros"
+        ];
+
         let perfilActual = null;
         let registrosCache = [];
         let tipoEmpaqueActual = null;
+        let sugerenciasProductos = [...PRODUCTOS_BASE];
+        let sugerenciasProveedores = [...PROVEEDORES_BASE];
+
+        let estadoEtiquetas = {
+            criticos: DEFECTOS_CRITICOS.map(() => 0),
+            mayores: DEFECTOS_MAYORES.map(() => 0),
+            menores: DEFECTOS_MENORES.map(() => 0),
+            muestras: Array.from({ length: 10 }, () => ({
+                largo: "",
+                ancho: "",
+                traslape: ""
+            })),
+            pruebaLlenado: "Cumple",
+            plegadoCriticos: false,
+            plegadoMayores: false,
+            plegadoMenores: false
+        };
 
         function obtenerFechaEcuadorISO(offsetDias = 0) {
             const base = new Date(Date.now() + offsetDias * 86400000);
@@ -311,6 +353,577 @@
             const m = partes.find(p => p.type === "month")?.value || "01";
             const d = partes.find(p => p.type === "day")?.value || "01";
             return `${y}-${m}-${d}`;
+        }
+
+        function normalizarMedidaCm(raw) {
+            const limpio = String(raw ?? "").replace(",", ".").replace(/[^\d.]/g, "");
+            const partes = limpio.split(".");
+            if (partes.length > 2) {
+                return `${partes[0]}.${partes.slice(1).join("")}`;
+            }
+            return limpio;
+        }
+
+        function parsearNumeroDecimal(raw) {
+            const norm = normalizarMedidaCm(raw);
+            if (!norm || norm === ".") return null;
+            const num = parseFloat(norm);
+            return Number.isFinite(num) ? num : null;
+        }
+
+        function cargarCatalogosSugerencias() {
+            try {
+                const prodLocal = JSON.parse(localStorage.getItem(STORAGE_PRODUCTOS_KEY) || "[]");
+                const provLocal = JSON.parse(localStorage.getItem(STORAGE_PROVEEDORES_KEY) || "[]");
+                sugerenciasProductos = deduplicarMayusculas([...PRODUCTOS_BASE, ...(Array.isArray(prodLocal) ? prodLocal : [])]);
+                sugerenciasProveedores = deduplicarMayusculas([...PROVEEDORES_BASE, ...(Array.isArray(provLocal) ? provLocal : [])]);
+            } catch (_) {
+                sugerenciasProductos = [...PRODUCTOS_BASE];
+                sugerenciasProveedores = [...PROVEEDORES_BASE];
+            }
+        }
+
+        async function cargarCatalogosDesdeSupabase() {
+            try {
+                const { data, error } = await supabase
+                    .from("recepciones_materiales")
+                    .select("producto, proveedor")
+                    .limit(300);
+
+                if (!error && Array.isArray(data)) {
+                    const prodsDb = data.map(r => r.producto).filter(Boolean);
+                    const provsDb = data.map(r => r.proveedor).filter(Boolean);
+                    sugerenciasProductos = deduplicarMayusculas([...sugerenciasProductos, ...prodsDb]);
+                    sugerenciasProveedores = deduplicarMayusculas([...sugerenciasProveedores, ...provsDb]);
+                    localStorage.setItem(STORAGE_PRODUCTOS_KEY, JSON.stringify(sugerenciasProductos));
+                    localStorage.setItem(STORAGE_PROVEEDORES_KEY, JSON.stringify(sugerenciasProveedores));
+                }
+            } catch (_) {}
+        }
+
+        function deduplicarMayusculas(lista) {
+            const set = new Set();
+            const out = [];
+            (lista || []).forEach(item => {
+                const limpio = String(item || "").trim().toUpperCase();
+                if (limpio && !set.has(limpio)) {
+                    set.add(limpio);
+                    out.push(limpio);
+                }
+            });
+            return out;
+        }
+
+        function registrarEnCatalogo(tipo, valor) {
+            const limpio = String(valor || "").trim().toUpperCase();
+            if (!limpio) return;
+            if (tipo === "producto") {
+                sugerenciasProductos = deduplicarMayusculas([limpio, ...sugerenciasProductos]);
+                localStorage.setItem(STORAGE_PRODUCTOS_KEY, JSON.stringify(sugerenciasProductos));
+            } else if (tipo === "proveedor") {
+                sugerenciasProveedores = deduplicarMayusculas([limpio, ...sugerenciasProveedores]);
+                localStorage.setItem(STORAGE_PROVEEDORES_KEY, JSON.stringify(sugerenciasProveedores));
+            }
+        }
+
+        function rankearCoincidencias(candidatos, consulta) {
+            const q = String(consulta || "").trim().toUpperCase();
+            if (!q) return candidatos.slice(0, 8);
+            const tokens = q.split(/\s+/).filter(Boolean);
+
+            return candidatos
+                .map(item => {
+                    const u = item.toUpperCase();
+                    let score = 0;
+                    if (u === q) score += 1000;
+                    else if (u.startsWith(q)) score += 600;
+                    else if (u.includes(q)) score += 350;
+
+                    let allTokensMatch = true;
+                    tokens.forEach(tok => {
+                        if (u.startsWith(tok)) score += 120;
+                        else if (u.includes(tok)) score += 60;
+                        else allTokensMatch = false;
+                    });
+                    if (!allTokensMatch && !u.includes(q)) return null;
+                    return { item, score };
+                })
+                .filter(Boolean)
+                .sort((a, b) => b.score - a.score || a.item.localeCompare(b.item, "es"))
+                .slice(0, 8)
+                .map(x => x.item);
+        }
+
+        window.mostrarSugerenciasCampo = function(tipo) {
+            const inputId = tipo === "producto" ? "etq_producto" : "etq_proveedor";
+            const menuId = tipo === "producto" ? "sugerencias_producto" : "sugerencias_proveedor";
+            const inputEl = document.getElementById(inputId);
+            const menuEl = document.getElementById(menuId);
+            if (!inputEl || !menuEl) return;
+
+            const fuente = tipo === "producto" ? sugerenciasProductos : sugerenciasProveedores;
+            const matches = rankearCoincidencias(fuente, inputEl.value);
+
+            if (matches.length === 0) {
+                menuEl.classList.add("hidden");
+                menuEl.innerHTML = "";
+                return;
+            }
+
+            menuEl.innerHTML = matches.map(op => `
+                <button type="button" onmousedown="event.preventDefault(); elegirSugerenciaCampo('${tipo}', '${op.replace(/'/g, "\\'")}')"
+                    class="w-full text-left px-3 py-2 text-xs font-bold text-slate-800 hover:bg-sky-50 hover:text-sky-800 uppercase border-b border-slate-100 last:border-b-0 cursor-pointer flex items-center justify-between">
+                    <span>${op}</span>
+                    <span class="text-[10px] text-sky-600 font-semibold">Seleccionar</span>
+                </button>
+            `).join("");
+            menuEl.classList.remove("hidden");
+        };
+
+        window.ocultarSugerenciasCampo = function(tipo) {
+            const menuId = tipo === "producto" ? "sugerencias_producto" : "sugerencias_proveedor";
+            setTimeout(() => {
+                const menuEl = document.getElementById(menuId);
+                if (menuEl) menuEl.classList.add("hidden");
+            }, 140);
+        };
+
+        window.elegirSugerenciaCampo = function(tipo, valor) {
+            const inputId = tipo === "producto" ? "etq_producto" : "etq_proveedor";
+            const menuId = tipo === "producto" ? "sugerencias_producto" : "sugerencias_proveedor";
+            const inputEl = document.getElementById(inputId);
+            const menuEl = document.getElementById(menuId);
+            if (inputEl) {
+                inputEl.value = String(valor).toUpperCase();
+                registrarEnCatalogo(tipo, inputEl.value);
+            }
+            if (menuEl) menuEl.classList.add("hidden");
+        };
+
+        function construirFormularioEtiquetas() {
+            const hoyIso = obtenerFechaEcuadorISO(0);
+            const inspectorNombre = perfilActual?.nombre || "INSPECTOR CALIDAD";
+
+            return `
+                <form id="formInspeccionEtiquetas" onsubmit="event.preventDefault();" class="space-y-5 text-xs">
+
+                    <!-- ENCABEZADO DEL PUNTO DE INSPECCIÓN -->
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-sky-50/70 border border-sky-200 rounded-xl p-3.5">
+                        <div>
+                            <span class="text-[10px] font-extrabold uppercase tracking-wider text-sky-700 bg-white border border-sky-200 px-2.5 py-0.5 rounded-full">
+                                Material de Empaque • Etiquetas
+                            </span>
+                            <h3 class="text-sm sm:text-base font-black text-slate-900 uppercase mt-1">
+                                Control de Recepción — Etiquetas
+                            </h3>
+                        </div>
+                        <span class="px-3 py-1 rounded-full text-[11px] font-extrabold uppercase bg-amber-100 text-amber-800 border border-amber-300 self-start sm:self-center">
+                            En Proceso
+                        </span>
+                    </div>
+
+                    <!-- 1. DATOS GENERALES Y MEDIDAS DE REFERENCIA (CM) -->
+                    <section class="border border-slate-300 rounded-xl overflow-visible bg-white shadow-2xs">
+                        <div class="bg-slate-800 text-white font-bold uppercase px-3.5 py-2 rounded-t-xl">
+                            Datos Generales de Recepción y Medidas de Referencia (cm)
+                        </div>
+                        <div class="p-3.5 sm:p-4 bg-slate-50 rounded-b-xl space-y-4">
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">FECHA: *</label>
+                                    <input type="date" id="etq_fecha" value="${hoyIso}"
+                                        class="w-full border border-slate-300 p-2 rounded-lg bg-white font-semibold">
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">FECHA DE RECEPCIÓN: *</label>
+                                    <input type="date" id="etq_fecha_recepcion" value="${hoyIso}"
+                                        class="w-full border border-slate-300 p-2 rounded-lg bg-white font-semibold">
+                                </div>
+                                <div class="relative sm:col-span-2">
+                                    <label class="block font-bold text-slate-700 mb-1">PRODUCTO: *</label>
+                                    <input type="text" id="etq_producto" autocomplete="off"
+                                        placeholder="DIGITE PARA BUSCAR O REGISTRAR PRODUCTO..."
+                                        oninput="this.value = this.value.toUpperCase(); mostrarSugerenciasCampo('producto')"
+                                        onfocus="mostrarSugerenciasCampo('producto')"
+                                        onblur="ocultarSugerenciasCampo('producto')"
+                                        class="w-full border border-slate-300 p-2 rounded-lg bg-white uppercase font-semibold">
+                                    <div id="sugerencias_producto"
+                                        class="hidden absolute left-0 right-0 mt-1 z-40 bg-white border border-slate-300 rounded-lg shadow-xl max-h-52 overflow-y-auto"></div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">CANTIDAD: *</label>
+                                    <input type="text" inputmode="numeric" id="etq_cantidad" placeholder="0"
+                                        oninput="this.value = this.value.replace(/[^\\d]/g, '')"
+                                        class="w-full border border-slate-300 p-2 rounded-lg bg-white font-bold text-right">
+                                </div>
+                                <div class="relative">
+                                    <label class="block font-bold text-slate-700 mb-1">PROVEEDOR: *</label>
+                                    <input type="text" id="etq_proveedor" autocomplete="off"
+                                        placeholder="AGRAPH, LITOTEC, TECNIPRINT..."
+                                        oninput="this.value = this.value.toUpperCase(); mostrarSugerenciasCampo('proveedor')"
+                                        onfocus="mostrarSugerenciasCampo('proveedor')"
+                                        onblur="ocultarSugerenciasCampo('proveedor')"
+                                        class="w-full border border-slate-300 p-2 rounded-lg bg-white uppercase font-semibold">
+                                    <div id="sugerencias_proveedor"
+                                        class="hidden absolute left-0 right-0 mt-1 z-40 bg-white border border-slate-300 rounded-lg shadow-xl max-h-52 overflow-y-auto"></div>
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">LOTE PROVEEDOR: *</label>
+                                    <input type="text" id="etq_lote_proveedor" placeholder="LOTE DEL PROVEEDOR"
+                                        oninput="this.value = this.value.toUpperCase()"
+                                        class="w-full border border-slate-300 p-2 rounded-lg bg-white uppercase font-semibold">
+                                </div>
+                                <div>
+                                    <label class="block font-bold text-slate-700 mb-1">FECHA DE PRODUCCIÓN: *</label>
+                                    <input type="date" id="etq_fecha_produccion"
+                                        class="w-full border border-slate-300 p-2 rounded-lg bg-white font-semibold">
+                                </div>
+                            </div>
+
+                            <!-- MEDIDAS DE REFERENCIA (CM: ENTEROS O DECIMALES EJ. 10 / 10.1) -->
+                            <div class="pt-2 border-t border-slate-200">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                    <span class="font-extrabold text-slate-800 uppercase">
+                                        Medidas de Referencia (en cm — ej. 10 o 10.1)
+                                    </span>
+                                    <span class="text-[11px] text-slate-500 font-semibold">
+                                        Tolerancia de inspección: &plusmn;1.0 mm (&plusmn;0.10 cm) | Alerta fuera de parámetro: &plusmn;1.5 mm (&plusmn;0.15 cm)
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                    <div>
+                                        <label class="block font-bold text-slate-700 mb-1">LARGO (CM):</label>
+                                        <input type="text" inputmode="decimal" id="med_ref_largo" placeholder="EJ. 10 O 10.1"
+                                            oninput="this.value = normalizarMedidaCmEntrada(this.value); reevaluarMuestrasEtiquetas()"
+                                            class="w-full border border-slate-300 p-2 rounded-lg bg-white font-semibold text-center">
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-slate-700 mb-1">ANCHO (CM):</label>
+                                        <input type="text" inputmode="decimal" id="med_ref_ancho" placeholder="EJ. 10 O 10.1"
+                                            oninput="this.value = normalizarMedidaCmEntrada(this.value); reevaluarMuestrasEtiquetas()"
+                                            class="w-full border border-slate-300 p-2 rounded-lg bg-white font-semibold text-center">
+                                    </div>
+                                    <div>
+                                        <label class="block font-bold text-slate-700 mb-1">TRASLAPE (CM):</label>
+                                        <input type="text" inputmode="decimal" id="med_ref_traslape" placeholder="EJ. 1.5 O 2"
+                                            oninput="this.value = normalizarMedidaCmEntrada(this.value); reevaluarMuestrasEtiquetas()"
+                                            class="w-full border border-slate-300 p-2 rounded-lg bg-white font-semibold text-center">
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </section>
+
+                    <!-- 2. DEFECTOS CRÍTICOS, MAYORES Y MENORES (PLEGABLES + SUMA TOTAL) -->
+                    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+                        <!-- DEFECTOS CRÍTICOS -->
+                        <div class="border border-red-200 rounded-xl bg-white overflow-hidden shadow-2xs">
+                            <button type="button" onclick="toggleGrupoDefectos('criticos')"
+                                class="w-full px-3.5 py-2.5 bg-red-50 hover:bg-red-100/80 border-b border-red-200 flex items-center justify-between gap-2 cursor-pointer transition text-left">
+                                <div class="flex items-center gap-2">
+                                    <span id="icono_plegable_criticos" class="text-xs font-black text-red-700">&#9654;</span>
+                                    <span class="font-extrabold text-red-900 uppercase">Defectos Críticos</span>
+                                </div>
+                                <span id="suma_defectos_criticos" class="px-2.5 py-0.5 rounded-full bg-red-600 text-white font-black text-[11px] tabular-nums">
+                                    Total: 0
+                                </span>
+                            </button>
+                            <div id="contenido_plegable_criticos" class="hidden divide-y divide-slate-100">
+                                ${DEFECTOS_CRITICOS.map((defecto, idx) => `
+                                    <div class="px-3.5 py-2 flex items-center justify-between gap-3 hover:bg-slate-50">
+                                        <span class="font-medium text-slate-700">${defecto}</span>
+                                        <input type="number" min="0" step="1" id="def_crit_${idx}" value="0"
+                                            oninput="actualizarSumaDefectos('criticos', ${idx}, this.value)"
+                                            class="w-20 border border-slate-300 rounded-lg px-2 py-1 text-right font-bold text-slate-900 bg-white tabular-nums">
+                                    </div>
+                                `).join("")}
+                            </div>
+                        </div>
+
+                        <!-- DEFECTOS MAYORES -->
+                        <div class="border border-amber-200 rounded-xl bg-white overflow-hidden shadow-2xs">
+                            <button type="button" onclick="toggleGrupoDefectos('mayores')"
+                                class="w-full px-3.5 py-2.5 bg-amber-50 hover:bg-amber-100/80 border-b border-amber-200 flex items-center justify-between gap-2 cursor-pointer transition text-left">
+                                <div class="flex items-center gap-2">
+                                    <span id="icono_plegable_mayores" class="text-xs font-black text-amber-800">&#9654;</span>
+                                    <span class="font-extrabold text-amber-950 uppercase">Defectos Mayores</span>
+                                </div>
+                                <span id="suma_defectos_mayores" class="px-2.5 py-0.5 rounded-full bg-amber-600 text-white font-black text-[11px] tabular-nums">
+                                    Total: 0
+                                </span>
+                            </button>
+                            <div id="contenido_plegable_mayores" class="hidden divide-y divide-slate-100">
+                                ${DEFECTOS_MAYORES.map((defecto, idx) => `
+                                    <div class="px-3.5 py-2 flex items-center justify-between gap-3 hover:bg-slate-50">
+                                        <span class="font-medium text-slate-700">${defecto}</span>
+                                        <input type="number" min="0" step="1" id="def_may_${idx}" value="0"
+                                            oninput="actualizarSumaDefectos('mayores', ${idx}, this.value)"
+                                            class="w-20 border border-slate-300 rounded-lg px-2 py-1 text-right font-bold text-slate-900 bg-white tabular-nums">
+                                    </div>
+                                `).join("")}
+                            </div>
+                        </div>
+
+                        <!-- DEFECTOS MENORES -->
+                        <div class="border border-sky-200 rounded-xl bg-white overflow-hidden shadow-2xs">
+                            <button type="button" onclick="toggleGrupoDefectos('menores')"
+                                class="w-full px-3.5 py-2.5 bg-sky-50 hover:bg-sky-100/80 border-b border-sky-200 flex items-center justify-between gap-2 cursor-pointer transition text-left">
+                                <div class="flex items-center gap-2">
+                                    <span id="icono_plegable_menores" class="text-xs font-black text-sky-800">&#9654;</span>
+                                    <span class="font-extrabold text-sky-950 uppercase">Defectos Menores</span>
+                                </div>
+                                <span id="suma_defectos_menores" class="px-2.5 py-0.5 rounded-full bg-sky-700 text-white font-black text-[11px] tabular-nums">
+                                    Total: 0
+                                </span>
+                            </button>
+                            <div id="contenido_plegable_menores" class="hidden divide-y divide-slate-100">
+                                ${DEFECTOS_MENORES.map((defecto, idx) => `
+                                    <div class="px-3.5 py-2 flex items-center justify-between gap-3 hover:bg-slate-50">
+                                        <span class="font-medium text-slate-700">${defecto}</span>
+                                        <input type="number" min="0" step="1" id="def_men_${idx}" value="0"
+                                            oninput="actualizarSumaDefectos('menores', ${idx}, this.value)"
+                                            class="w-20 border border-slate-300 rounded-lg px-2 py-1 text-right font-bold text-slate-900 bg-white tabular-nums">
+                                    </div>
+                                `).join("")}
+                            </div>
+                        </div>
+
+                    </section>
+
+                    <!-- 3. INSPECCIÓN DE MEDIDAS — 10 MUESTRAS (CM) -->
+                    <section class="border border-slate-300 rounded-xl bg-white overflow-hidden shadow-2xs">
+                        <div class="bg-slate-800 text-white font-bold uppercase px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+                            <span>Medidas — Inspección de 10 Muestras (cm)</span>
+                            <span class="text-[11px] font-semibold bg-slate-700 px-2.5 py-0.5 rounded">
+                                Tolerancia &plusmn;1.0 mm | Indicador si excede &plusmn;1.0 mm / &plusmn;1.5 mm
+                            </span>
+                        </div>
+                        <div class="p-3.5 sm:p-4 overflow-x-auto">
+                            <table class="w-full text-xs border-collapse border border-slate-300">
+                                <thead>
+                                    <tr class="bg-slate-100 text-slate-800 font-bold text-center">
+                                        <th class="border border-slate-300 p-2 w-16">Muestra</th>
+                                        <th class="border border-slate-300 p-2">Largo (cm) &amp; Tolerancia</th>
+                                        <th class="border border-slate-300 p-2">Ancho (cm) &amp; Tolerancia</th>
+                                        <th class="border border-slate-300 p-2">Traslape (cm) &amp; Tolerancia</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="cuerpoMuestrasEtiquetas" class="divide-y divide-slate-200">
+                                    ${construirFilasMuestrasEtiquetas()}
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+
+                    <!-- 4. PRUEBA DE LLENADO, OBSERVACIONES Y FIRMAS -->
+                    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+                        <!-- PRUEBA DE LLENADO -->
+                        <div class="lg:col-span-4 border border-slate-300 rounded-xl bg-white p-4 shadow-2xs space-y-3">
+                            <h3 class="text-xs font-black text-slate-900 uppercase border-b border-slate-100 pb-2">
+                                Prueba de Llenado
+                            </h3>
+                            <div class="flex flex-col gap-2">
+                                <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/60 cursor-pointer font-bold text-emerald-900">
+                                    <input type="radio" name="prueba_llenado_etq" value="Cumple" checked
+                                        onchange="estadoEtiquetas.pruebaLlenado = this.value"
+                                        class="w-4 h-4 accent-emerald-600 cursor-pointer">
+                                    <span>Cumple</span>
+                                </label>
+                                <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-red-200 bg-red-50/50 cursor-pointer font-bold text-red-900">
+                                    <input type="radio" name="prueba_llenado_etq" value="No Cumple"
+                                        onchange="estadoEtiquetas.pruebaLlenado = this.value"
+                                        class="w-4 h-4 accent-red-600 cursor-pointer">
+                                    <span>No Cumple</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- OBSERVACIONES -->
+                        <div class="lg:col-span-8 border border-slate-300 rounded-xl bg-white p-4 shadow-2xs space-y-2">
+                            <label for="etq_observaciones" class="block text-xs font-black text-slate-900 uppercase">
+                                Observaciones
+                            </label>
+                            <textarea id="etq_observaciones" rows="4"
+                                placeholder="REGISTRE HALLAZGOS, NOVEDADES O COMENTARIOS DE LA RECEPCIÓN..."
+                                oninput="this.value = this.value.toUpperCase()"
+                                class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50 text-slate-800 uppercase outline-none resize-y"></textarea>
+                        </div>
+
+                    </section>
+
+                    <!-- ELABORADO Y APROBADO (ESTILO INSPECCIÓN EMBARQUES) -->
+                    <section class="border border-slate-300 rounded-xl bg-white p-4 shadow-2xs">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1 uppercase">Elaborado por:</label>
+                                <input type="text" id="etq_elaborado_por" readonly value="${inspectorNombre}"
+                                    class="w-full border border-slate-300 p-2 rounded-lg bg-slate-100 text-slate-800 font-bold uppercase cursor-not-allowed">
+                            </div>
+                            <div>
+                                <label class="block font-bold text-slate-700 mb-1 uppercase">Aprobado por:</label>
+                                <input type="text" id="etq_aprobado_por" readonly value="" placeholder="PENDIENTE DE APROBACIÓN"
+                                    class="w-full border border-slate-300 p-2 rounded-lg bg-slate-100 text-slate-600 font-bold uppercase cursor-not-allowed">
+                            </div>
+                        </div>
+                    </section>
+
+                </form>
+            `;
+        }
+
+        function construirFilasMuestrasEtiquetas() {
+            return Array.from({ length: 10 }, (_, i) => `
+                <tr class="hover:bg-slate-50">
+                    <td class="border border-slate-300 p-2 text-center font-extrabold bg-slate-100 text-slate-800">
+                        #${i + 1}
+                    </td>
+                    <td class="border border-slate-300 p-1.5">
+                        <div class="flex items-center justify-center gap-2">
+                            <input type="text" inputmode="decimal" id="muestra_${i}_largo" placeholder="cm"
+                                oninput="actualizarMuestraEtiqueta(${i}, 'largo', this.value)"
+                                class="w-24 border border-slate-300 rounded-lg px-2 py-1.5 text-center font-semibold bg-white">
+                            <span id="ind_muestra_${i}_largo" class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-500 whitespace-nowrap">
+                                &mdash;
+                            </span>
+                        </div>
+                    </td>
+                    <td class="border border-slate-300 p-1.5">
+                        <div class="flex items-center justify-center gap-2">
+                            <input type="text" inputmode="decimal" id="muestra_${i}_ancho" placeholder="cm"
+                                oninput="actualizarMuestraEtiqueta(${i}, 'ancho', this.value)"
+                                class="w-24 border border-slate-300 rounded-lg px-2 py-1.5 text-center font-semibold bg-white">
+                            <span id="ind_muestra_${i}_ancho" class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-500 whitespace-nowrap">
+                                &mdash;
+                            </span>
+                        </div>
+                    </td>
+                    <td class="border border-slate-300 p-1.5">
+                        <div class="flex items-center justify-center gap-2">
+                            <input type="text" inputmode="decimal" id="muestra_${i}_traslape" placeholder="cm"
+                                oninput="actualizarMuestraEtiqueta(${i}, 'traslape', this.value)"
+                                class="w-24 border border-slate-300 rounded-lg px-2 py-1.5 text-center font-semibold bg-white">
+                            <span id="ind_muestra_${i}_traslape" class="text-[10px] font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-500 whitespace-nowrap">
+                                &mdash;
+                            </span>
+                        </div>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        window.normalizarMedidaCmEntrada = function(valor) {
+            return normalizarMedidaCm(valor);
+        };
+
+        window.toggleGrupoDefectos = function(grupo) {
+            const prop = grupo === "criticos"
+                ? "plegadoCriticos"
+                : (grupo === "mayores" ? "plegadoMayores" : "plegadoMenores");
+            estadoEtiquetas[prop] = !estadoEtiquetas[prop];
+            const expandido = estadoEtiquetas[prop];
+
+            const cont = document.getElementById(`contenido_plegable_${grupo}`);
+            const ico = document.getElementById(`icono_plegable_${grupo}`);
+            if (cont) cont.classList.toggle("hidden", !expandido);
+            if (ico) ico.innerHTML = expandido ? "&#9660;" : "&#9654;";
+        };
+
+        window.actualizarSumaDefectos = function(grupo, idx, valorRaw) {
+            const limpio = Math.max(0, parseInt(String(valorRaw || "0").replace(/[^\d]/g, ""), 10) || 0);
+            const arr = estadoEtiquetas[grupo];
+            if (Array.isArray(arr) && idx >= 0 && idx < arr.length) {
+                arr[idx] = limpio;
+            }
+            const prefijo = grupo === "criticos" ? "def_crit_" : (grupo === "mayores" ? "def_may_" : "def_men_");
+            const inputEl = document.getElementById(`${prefijo}${idx}`);
+            if (inputEl && String(inputEl.value) !== String(limpio)) {
+                inputEl.value = limpio;
+            }
+
+            const total = (estadoEtiquetas[grupo] || []).reduce((acc, n) => acc + (Number(n) || 0), 0);
+            const badge = document.getElementById(`suma_defectos_${grupo}`);
+            if (badge) badge.innerText = `Total: ${total}`;
+        };
+
+        function evaluarIndicadorMuestra(idx, campo) {
+            const inputMuestra = document.getElementById(`muestra_${idx}_${campo}`);
+            const badgeEl = document.getElementById(`ind_muestra_${idx}_${campo}`);
+            if (!inputMuestra || !badgeEl) return;
+
+            const valorMuestra = parsearNumeroDecimal(inputMuestra.value);
+            const refInput = document.getElementById(`med_ref_${campo}`);
+            const valorRef = parsearNumeroDecimal(refInput ? refInput.value : "");
+
+            if (valorMuestra === null) {
+                badgeEl.innerText = "—";
+                badgeEl.className = "text-[10px] font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-500 whitespace-nowrap";
+                return;
+            }
+
+            if (valorRef === null) {
+                badgeEl.innerText = "SIN REF.";
+                badgeEl.className = "text-[10px] font-extrabold px-2 py-0.5 rounded bg-slate-100 text-slate-600 whitespace-nowrap";
+                return;
+            }
+
+            // Tolerancia de ±1.0 mm = ±0.10 cm; alerta si excede ±1.0 mm o ±1.5 mm (±0.15 cm)
+            const diffMm = Math.abs(valorMuestra - valorRef) * 10;
+            const diffMmRedondeado = Number(diffMm.toFixed(2));
+
+            if (diffMmRedondeado <= 1.0) {
+                badgeEl.innerText = `OK (${diffMmRedondeado} mm)`;
+                badgeEl.className = "text-[10px] font-extrabold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-200 whitespace-nowrap";
+            } else if (diffMmRedondeado <= 1.5) {
+                badgeEl.innerText = `⚠ >1mm (${diffMmRedondeado} mm)`;
+                badgeEl.className = "text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 whitespace-nowrap";
+            } else {
+                badgeEl.innerText = `⛔ >1.5mm (${diffMmRedondeado} mm)`;
+                badgeEl.className = "text-[10px] font-extrabold px-2 py-0.5 rounded bg-red-100 text-red-800 border border-red-300 whitespace-nowrap";
+            }
+        }
+
+        window.actualizarMuestraEtiqueta = function(idx, campo, valorRaw) {
+            const normalizado = normalizarMedidaCm(valorRaw);
+            const inputEl = document.getElementById(`muestra_${idx}_${campo}`);
+            if (inputEl && inputEl.value !== normalizado) {
+                inputEl.value = normalizado;
+            }
+            if (estadoEtiquetas.muestras[idx]) {
+                estadoEtiquetas.muestras[idx][campo] = normalizado;
+            }
+            evaluarIndicadorMuestra(idx, campo);
+        };
+
+        window.reevaluarMuestrasEtiquetas = function() {
+            for (let i = 0; i < 10; i++) {
+                evaluarIndicadorMuestra(i, "largo");
+                evaluarIndicadorMuestra(i, "ancho");
+                evaluarIndicadorMuestra(i, "traslape");
+            }
+        };
+
+        function resetearEstadoEtiquetas() {
+            estadoEtiquetas = {
+                criticos: DEFECTOS_CRITICOS.map(() => 0),
+                mayores: DEFECTOS_MAYORES.map(() => 0),
+                menores: DEFECTOS_MENORES.map(() => 0),
+                muestras: Array.from({ length: 10 }, () => ({
+                    largo: "",
+                    ancho: "",
+                    traslape: ""
+                })),
+                pruebaLlenado: "Cumple",
+                plegadoCriticos: false,
+                plegadoMayores: false,
+                plegadoMenores: false
+            };
         }
 
         window.aplicarAtajoFecha = function(tipo) {
@@ -448,8 +1061,14 @@
             document.getElementById("breadcrumbFlujo").innerText = `/ MATERIAL DE EMPAQUE / ${tipo}`;
 
             const contenedor = document.getElementById("contenedorDatosPuntoInspeccion");
-            contenedor.innerHTML = "";
-            contenedor.classList.remove("hidden");
+            if (tipo === "ETIQUETAS") {
+                resetearEstadoEtiquetas();
+                contenedor.innerHTML = construirFormularioEtiquetas();
+                contenedor.classList.remove("hidden");
+            } else {
+                contenedor.innerHTML = "";
+                contenedor.classList.add("hidden");
+            }
         };
 
         window.cerrarSesion = async function() {
@@ -465,7 +1084,9 @@
             if (!perfilActual) return;
 
             document.getElementById("nombreInspectorHeader").innerText = perfilActual.nombre;
+            cargarCatalogosSugerencias();
             aplicarAtajoFecha("hoy");
+            await cargarCatalogosDesdeSupabase();
         })();
     </script>
 </body>
