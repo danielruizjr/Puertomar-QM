@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recepción de Materiales e Insumos (Inspector) - Puertomar</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        @media screen and (max-width: 768px) {
+            input, select, textarea {
+                font-size: 16px !important;
+            }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col">
+
+    <!-- BARRA SUPERIOR FIJA -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-50 shadow-sm">
+        <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex justify-between items-center gap-2">
+            <div class="flex items-center gap-3">
+                <a href="dashboard.html" class="flex items-center gap-2">
+                    <img src="LOGO-HEADER-BLCK-PTM-1.webp" alt="Puertomar" class="h-8 sm:h-9 object-contain"
+                         onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='inline-flex';">
+                    <span id="logoFallback" style="display:none;" class="items-center px-2.5 py-1 bg-slate-900 text-white font-black text-xs tracking-wider rounded">
+                        PUERTOMAR
+                    </span>
+                </a>
+                <span class="text-xs font-bold text-slate-400 border-l pl-3 border-slate-300 uppercase tracking-wider hidden sm:inline">
+                    Recepción Materiales e Insumos • Inspector
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <a href="dashboard.html" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition">
+                    &larr; Áreas
+                </a>
+                <div class="text-right hidden md:block">
+                    <p class="text-[10px] text-slate-400 uppercase">Inspector:</p>
+                    <p id="nombreInspectorHeader" class="text-xs font-bold text-slate-800">Cargando...</p>
+                </div>
+                <button type="button" onclick="cerrarSesion()" class="px-2.5 py-1.5 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold rounded-lg transition cursor-pointer">
+                    Salir
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENEDOR PRINCIPAL -->
+    <main class="flex-1 max-w-6xl w-full mx-auto p-3 sm:p-6 space-y-4">
+
+        <!-- VISTA 1: CONSULTA DE RECEPCIONES (ESTILO CONSULTA EMBARQUES INSPECTOR) -->
+        <div id="vistaConsulta" class="space-y-4">
+
+            <!-- CABECERA + BOTÓN NUEVO PUNTO DE INSPECCIÓN -->
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div>
+                    <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 uppercase">
+                        Recepción de Materiales e Insumos
+                    </h1>
+                    <p class="text-xs text-slate-500">
+                        Consulta puntos de inspección registrados por fecha o texto, o inicia un <b>Nuevo punto de inspección</b>.
+                    </p>
+                </div>
+                <button type="button" onclick="abrirNuevoPuntoInspeccion()"
+                    class="px-4 py-2.5 bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold rounded-lg shadow transition text-center shrink-0 cursor-pointer">
+                    + Nuevo punto de inspección
+                </button>
+            </div>
+
+            <!-- FILTROS DE BÚSQUEDA -->
+            <section class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <button type="button" id="btnAtajoHoy" onclick="aplicarAtajoFecha('hoy')"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white cursor-pointer transition">
+                            Hoy
+                        </button>
+                        <button type="button" id="btnAtajoSemana" onclick="aplicarAtajoFecha('semana')"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                            Últimos 7 días
+                        </button>
+                        <button type="button" id="btnAtajoMes" onclick="aplicarAtajoFecha('mes')"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                            Este mes
+                        </button>
+                        <button type="button" id="btnAtajoTodos" onclick="aplicarAtajoFecha('todos')"
+                            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition">
+                            Todos
+                        </button>
+                    </div>
+                    <span id="contadorResultados" class="text-xs font-bold text-slate-500">0 registros encontrados</span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Desde:</label>
+                        <input type="date" id="filtroFechaDesde" onchange="cambiarFiltro()"
+                            class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Hasta:</label>
+                        <input type="date" id="filtroFechaHasta" onchange="cambiarFiltro()"
+                            class="w-full border border-slate-300 rounded-lg p-2 bg-white">
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Estado:</label>
+                        <select id="filtroEstado" onchange="cambiarFiltro()"
+                            class="w-full border border-slate-300 rounded-lg p-2 bg-white font-semibold">
+                            <option value="TODOS">Todos</option>
+                            <option value="En Proceso">En Proceso</option>
+                            <option value="Cerrado">Cerrado</option>
+                        </select>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block font-bold text-slate-600 mb-1">Buscar (Material, Proveedor, Lote, Guía, Inspector):</label>
+                        <input type="text" id="filtroTexto" oninput="cambiarFiltro()" placeholder="ESCRIBA PARA FILTRAR..."
+                            class="w-full border border-slate-300 rounded-lg p-2 bg-white uppercase">
+                    </div>
+                </div>
+            </section>
+
+            <!-- LISTADO DE REGISTROS -->
+            <section id="contenedorRegistros" class="space-y-3">
+                <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+                    No hay puntos de inspección registrados aún. Haz clic en <b>+ Nuevo punto de inspección</b> para comenzar.
+                </div>
+            </section>
+
+            <!-- BARRA DE PAGINACIÓN INFERIOR -->
+            <nav id="barraPaginacion" aria-label="Paginación de recepciones"
+                 class="hidden bg-white rounded-xl border border-slate-200 px-4 py-3 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3">
+            </nav>
+
+        </div>
+
+        <!-- VISTA 2: FLUJO NUEVO PUNTO DE INSPECCIÓN -->
+        <div id="vistaNuevoPunto" class="hidden space-y-4">
+
+            <!-- CABECERA DEL FLUJO -->
+            <div class="bg-white rounded-xl border border-slate-200 p-4 shadow-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="space-y-0.5">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-sky-100 text-sky-800 border border-sky-200">
+                            Nuevo Punto de Inspección
+                        </span>
+                        <span id="breadcrumbFlujo" class="text-xs font-extrabold text-slate-600 uppercase"></span>
+                    </div>
+                    <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 uppercase">
+                        Selección de Tipo de Recepción
+                    </h1>
+                </div>
+                <button type="button" onclick="volverAConsulta()"
+                    class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition cursor-pointer shrink-0">
+                    &larr; Volver a Consulta
+                </button>
+            </div>
+
+            <!-- PASO 1: DOS TARJETAS (MATERIAL DE EMPAQUE / INSUMOS) -->
+            <section id="pasoCategorias" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
+
+                <!-- TARJETA 1: MATERIAL DE EMPAQUE -->
+                <button type="button" onclick="seleccionarCategoria('EMPAQUE')"
+                    class="group bg-white border-2 border-slate-200 hover:border-sky-500 rounded-2xl p-5 sm:p-6 shadow-xs hover:shadow-md transition flex flex-col justify-between gap-4 text-left cursor-pointer">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-sky-50 text-sky-700 border border-sky-200">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                                </svg>
+                            </span>
+                            <span class="text-[11px] font-extrabold uppercase text-sky-700 bg-sky-50 border border-sky-200 px-2.5 py-1 rounded-full">
+                                Disponible
+                            </span>
+                        </div>
+
+                        <div>
+                            <h2 class="text-base sm:text-lg font-black text-slate-900 group-hover:text-sky-700 uppercase transition">
+                                Material de Empaque
+                            </h2>
+                            <p class="text-xs text-slate-600 mt-1 leading-relaxed">
+                                Cartones, etiquetas, sticker, manga, pallets, estuches, envases y tapas.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-extrabold text-sky-700">
+                        <span>Seleccionar material de empaque</span>
+                        <span class="group-hover:translate-x-1 transition-transform">&rarr;</span>
+                    </div>
+                </button>
+
+                <!-- TARJETA 2: INSUMOS (EN STAND BY) -->
+                <div aria-disabled="true"
+                    class="bg-slate-50 border-2 border-dashed border-slate-300 rounded-2xl p-5 sm:p-6 opacity-75 flex flex-col justify-between gap-4 text-left select-none cursor-not-allowed">
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-amber-50 text-amber-700 border border-amber-200">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
+                                </svg>
+                            </span>
+                            <span class="text-[11px] font-extrabold uppercase text-amber-800 bg-amber-100 border border-amber-200 px-2.5 py-1 rounded-full">
+                                Stand By
+                            </span>
+                        </div>
+
+                        <div>
+                            <h2 class="text-base sm:text-lg font-black text-slate-700 uppercase">
+                                Insumos
+                            </h2>
+                            <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                                Módulo temporalmente en stand by mientras se ajustan los parámetros de recepción.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-200/80 flex items-center justify-between text-xs font-bold text-slate-400">
+                        <span>En stand by por el momento</span>
+                        <span>—</span>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- PASO 2: OPCIONES DE MATERIAL DE EMPAQUE -->
+            <section id="pasoEmpaque" class="hidden bg-white rounded-xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-sm sm:text-base font-black text-slate-900 uppercase">
+                            Material de Empaque
+                        </h2>
+                        <p class="text-xs text-slate-500">
+                            Selecciona el tipo de material para preparar el punto de inspección.
+                        </p>
+                    </div>
+                    <button type="button" onclick="mostrarCategorias()"
+                        class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg transition cursor-pointer">
+                        &larr; Cambiar categoría
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3">
+                    <button type="button" data-empaque="CARTONES" onclick="seleccionarTipoEmpaque('CARTONES')"
+                        class="btn-empaque px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-500 text-xs font-extrabold uppercase text-slate-800 transition cursor-pointer text-center">
+                        Cartones
+                    </button>
+                    <button type="button" data-empaque="ETIQUETAS" onclick="seleccionarTipoEmpaque('ETIQUETAS')"
+                        class="btn-empaque px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-500 text-xs font-extrabold uppercase text-slate-800 transition cursor-pointer text-center">
+                        Etiquetas
+                    </button>
+                    <button type="button" data-empaque="STICKER" onclick="seleccionarTipoEmpaque('STICKER')"
+                        class="btn-empaque px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-500 text-xs font-extrabold uppercase text-slate-800 transition cursor-pointer text-center">
+                        Sticker
+                    </button>
+                    <button type="button" data-empaque="MANGA" onclick="seleccionarTipoEmpaque('MANGA')"
+                        class="btn-empaque px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-500 text-xs font-extrabold uppercase text-slate-800 transition cursor-pointer text-center">
+                        Manga
+                    </button>
+                    <button type="button" data-empaque="PALLETS" onclick="seleccionarTipoEmpaque('PALLETS')"
+                        class="btn-empaque px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-500 text-xs font-extrabold uppercase text-slate-800 transition cursor-pointer text-center">
+                        Pallets
+                    </button>
+                    <button type="button" data-empaque="ESTUCHES" onclick="seleccionarTipoEmpaque('ESTUCHES')"
+                        class="btn-empaque px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-500 text-xs font-extrabold uppercase text-slate-800 transition cursor-pointer text-center">
+                        Estuches
+                    </button>
+                    <button type="button" data-empaque="ENVASES" onclick="seleccionarTipoEmpaque('ENVASES')"
+                        class="btn-empaque px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-500 text-xs font-extrabold uppercase text-slate-800 transition cursor-pointer text-center">
+                        Envases
+                    </button>
+                    <button type="button" data-empaque="TAPAS" onclick="seleccionarTipoEmpaque('TAPAS')"
+                        class="btn-empaque px-3.5 py-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-500 text-xs font-extrabold uppercase text-slate-800 transition cursor-pointer text-center">
+                        Tapas
+                    </button>
+                </div>
+
+                <!-- CONTENEDOR VACÍO HASTA AJUSTAR DATOS DEL PUNTO DE INSPECCIÓN -->
+                <div id="contenedorDatosPuntoInspeccion" class="hidden"></div>
+            </section>
+
+        </div>
+
+    </main>
+
+    <!-- PIE DE PÁGINA -->
+    <footer class="bg-white border-t border-slate-200 py-3 text-center text-[11px] text-slate-400">
+        Puertomar S.A. - Sistema de Gestión de Calidad
+    </footer>
+
+    <script type="module">
+        import {
+            supabase,
+            requerirSesionYRol,
+            cerrarSesionUsuario
+        } from "./usuarios.js";
+
+        let perfilActual = null;
+        let registrosCache = [];
+        let tipoEmpaqueActual = null;
+
+        function obtenerFechaEcuadorISO(offsetDias = 0) {
+            const base = new Date(Date.now() + offsetDias * 86400000);
+            const partes = new Intl.DateTimeFormat("en-CA", {
+                timeZone: "America/Guayaquil",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }).formatToParts(base);
+            const y = partes.find(p => p.type === "year")?.value || "2026";
+            const m = partes.find(p => p.type === "month")?.value || "01";
+            const d = partes.find(p => p.type === "day")?.value || "01";
+            return `${y}-${m}-${d}`;
+        }
+
+        window.aplicarAtajoFecha = function(tipo) {
+            const desdeEl = document.getElementById("filtroFechaDesde");
+            const hastaEl = document.getElementById("filtroFechaHasta");
+            const hoy = obtenerFechaEcuadorISO(0);
+
+            const botones = {
+                hoy: document.getElementById("btnAtajoHoy"),
+                semana: document.getElementById("btnAtajoSemana"),
+                mes: document.getElementById("btnAtajoMes"),
+                todos: document.getElementById("btnAtajoTodos")
+            };
+
+            Object.values(botones).forEach(btn => {
+                if (btn) {
+                    btn.className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer transition";
+                }
+            });
+            if (botones[tipo]) {
+                botones[tipo].className = "px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white cursor-pointer transition";
+            }
+
+            if (tipo === "hoy") {
+                desdeEl.value = hoy;
+                hastaEl.value = hoy;
+            } else if (tipo === "semana") {
+                desdeEl.value = obtenerFechaEcuadorISO(-6);
+                hastaEl.value = hoy;
+            } else if (tipo === "mes") {
+                desdeEl.value = `${hoy.slice(0, 7)}-01`;
+                hastaEl.value = hoy;
+            } else {
+                desdeEl.value = "";
+                hastaEl.value = "";
+            }
+
+            renderizarRegistros();
+        };
+
+        window.cambiarFiltro = function() {
+            renderizarRegistros();
+        };
+
+        window.renderizarRegistros = function() {
+            const desde = document.getElementById("filtroFechaDesde").value;
+            const hasta = document.getElementById("filtroFechaHasta").value;
+            const estadoSel = document.getElementById("filtroEstado").value;
+            const texto = document.getElementById("filtroTexto").value.trim().toUpperCase();
+            const contenedor = document.getElementById("contenedorRegistros");
+            const contador = document.getElementById("contadorResultados");
+
+            const filtrados = registrosCache.filter(reg => {
+                if (desde && reg.fechaIso && reg.fechaIso < desde) return false;
+                if (hasta && reg.fechaIso && reg.fechaIso > hasta) return false;
+                if (estadoSel !== "TODOS" && reg.estado !== estadoSel) return false;
+                if (texto) {
+                    const bolsa = [
+                        reg.material || "",
+                        reg.proveedor || "",
+                        reg.lote || "",
+                        reg.guia || "",
+                        reg.inspector || ""
+                    ].join(" ").toUpperCase();
+                    if (!bolsa.includes(texto)) return false;
+                }
+                return true;
+            });
+
+            contador.innerText = `${filtrados.length} ${filtrados.length === 1 ? "registro encontrado" : "registros encontrados"}`;
+
+            if (filtrados.length === 0) {
+                contenedor.innerHTML = `
+                    <div class="bg-white rounded-xl border border-slate-200 p-8 text-center text-xs text-slate-500">
+                        No hay puntos de inspección registrados con los filtros seleccionados.
+                    </div>
+                `;
+            }
+        };
+
+        window.abrirNuevoPuntoInspeccion = function() {
+            document.getElementById("vistaConsulta").classList.add("hidden");
+            document.getElementById("vistaNuevoPunto").classList.remove("hidden");
+            mostrarCategorias();
+        };
+
+        window.volverAConsulta = function() {
+            tipoEmpaqueActual = null;
+            document.getElementById("vistaNuevoPunto").classList.add("hidden");
+            document.getElementById("vistaConsulta").classList.remove("hidden");
+            document.getElementById("breadcrumbFlujo").innerText = "";
+            renderizarRegistros();
+        };
+
+        window.mostrarCategorias = function() {
+            tipoEmpaqueActual = null;
+            document.getElementById("pasoCategorias").classList.remove("hidden");
+            document.getElementById("pasoEmpaque").classList.add("hidden");
+            document.getElementById("breadcrumbFlujo").innerText = "";
+            limpiarContenedorPunto();
+            marcarBotonEmpaque(null);
+        };
+
+        window.seleccionarCategoria = function(categoria) {
+            if (categoria === "EMPAQUE") {
+                document.getElementById("pasoCategorias").classList.add("hidden");
+                document.getElementById("pasoEmpaque").classList.remove("hidden");
+                document.getElementById("breadcrumbFlujo").innerText = "/ MATERIAL DE EMPAQUE";
+                limpiarContenedorPunto();
+                marcarBotonEmpaque(null);
+            }
+        };
+
+        function marcarBotonEmpaque(tipo) {
+            document.querySelectorAll(".btn-empaque").forEach(btn => {
+                const activo = btn.dataset.empaque === tipo;
+                btn.classList.toggle("bg-sky-600", activo);
+                btn.classList.toggle("text-white", activo);
+                btn.classList.toggle("border-sky-600", activo);
+                btn.classList.toggle("bg-slate-50", !activo);
+                btn.classList.toggle("text-slate-800", !activo);
+                btn.classList.toggle("border-slate-200", !activo);
+            });
+        }
+
+        function limpiarContenedorPunto() {
+            const contenedor = document.getElementById("contenedorDatosPuntoInspeccion");
+            contenedor.innerHTML = "";
+            contenedor.classList.add("hidden");
+        }
+
+        window.seleccionarTipoEmpaque = function(tipo) {
+            tipoEmpaqueActual = tipo;
+            marcarBotonEmpaque(tipo);
+            document.getElementById("breadcrumbFlujo").innerText = `/ MATERIAL DE EMPAQUE / ${tipo}`;
+
+            const contenedor = document.getElementById("contenedorDatosPuntoInspeccion");
+            contenedor.innerHTML = "";
+            contenedor.classList.remove("hidden");
+        };
+
+        window.cerrarSesion = async function() {
+            await cerrarSesionUsuario("login.html");
+        };
+
+        (async () => {
+            perfilActual = await requerirSesionYRol({
+                rolesPermitidos: ["inspector", "admin"],
+                loginUrl: "login.html",
+                fallbackUrl: "dashboard.html"
+            });
+            if (!perfilActual) return;
+
+            document.getElementById("nombreInspectorHeader").innerText = perfilActual.nombre;
+            aplicarAtajoFecha("hoy");
+        })();
+    </script>
+</body>
+</html>
