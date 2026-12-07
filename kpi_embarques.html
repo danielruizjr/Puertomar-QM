@@ -37,7 +37,7 @@
 
     <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6 space-y-5">
 
-        <!-- TÍTULO Y SELECTOR DE PERIODO -->
+        <!-- TÍTULO -->
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
             <div>
                 <h1 class="text-lg sm:text-xl font-black text-slate-900 uppercase tracking-tight">
@@ -46,15 +46,6 @@
                 <p class="text-xs text-slate-500">
                     Análisis de conformidad, tiempos de carga, volúmenes por bodega y novedades observadas.
                 </p>
-            </div>
-
-            <!-- Botones de Agrupación Temporal -->
-            <div class="inline-flex bg-white border border-slate-300 rounded-lg p-1 shadow-xs flex-wrap">
-                <button type="button" onclick="cambiarPeriodo('dia')" id="btn_dia" class="period-btn px-3 py-1 text-xs font-bold rounded-md cursor-pointer transition">Día</button>
-                <button type="button" onclick="cambiarPeriodo('semana')" id="btn_semana" class="period-btn px-3 py-1 text-xs font-bold rounded-md cursor-pointer transition">Semana</button>
-                <button type="button" onclick="cambiarPeriodo('mes')" id="btn_mes" class="period-btn px-3 py-1 text-xs font-bold rounded-md bg-slate-900 text-white cursor-pointer transition">Mes</button>
-                <button type="button" onclick="cambiarPeriodo('trimestre')" id="btn_trimestre" class="period-btn px-3 py-1 text-xs font-bold rounded-md cursor-pointer transition">Trimestre</button>
-                <button type="button" onclick="cambiarPeriodo('anual')" id="btn_anual" class="period-btn px-3 py-1 text-xs font-bold rounded-md cursor-pointer transition">Anual</button>
             </div>
         </div>
 
@@ -126,6 +117,38 @@
                     <select id="filtroCliente" onchange="actualizarDashboard()" class="w-full border border-slate-300 rounded-lg p-1.5 bg-slate-50 font-semibold">
                         <option value="TODOS">Todos los clientes</option>
                     </select>
+                </div>
+            </div>
+
+            <!-- SECCIÓN DESPLEGABLE: MÁS FILTROS -->
+            <div class="mt-3 pt-2.5 border-t border-slate-100">
+                <button type="button" onclick="toggleMasFiltros()" class="flex items-center gap-1.5 text-xs font-extrabold uppercase text-slate-700 hover:text-sky-700 cursor-pointer transition">
+                    <span id="iconoMasFiltros" class="inline-block transition-transform duration-200">&#9654;</span>
+                    <span>Más Filtros</span>
+                </button>
+
+                <div id="panelMasFiltros" class="hidden mt-3 pt-2.5 border-t border-slate-100 flex flex-col md:flex-row md:items-end justify-between gap-3 text-xs">
+                    <div class="flex flex-wrap items-end gap-3">
+                        <div>
+                            <label class="block font-bold text-slate-600 mb-1">Fecha Desde:</label>
+                            <input type="date" id="filtroFechaDesde" onchange="actualizarDashboard()" class="border border-slate-300 rounded-lg p-1.5 bg-slate-50 font-semibold">
+                        </div>
+                        <div>
+                            <label class="block font-bold text-slate-600 mb-1">Fecha Hasta:</label>
+                            <input type="date" id="filtroFechaHasta" onchange="actualizarDashboard()" class="border border-slate-300 rounded-lg p-1.5 bg-slate-50 font-semibold">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block font-bold text-slate-600 mb-1">Agrupación Temporal:</label>
+                        <div class="inline-flex bg-slate-50 border border-slate-300 rounded-lg p-1 shadow-xs flex-wrap">
+                            <button type="button" onclick="cambiarPeriodo('dia')" id="btn_dia" class="period-btn px-3 py-1 text-xs font-bold rounded-md text-slate-600 hover:bg-slate-100 cursor-pointer transition">Día</button>
+                            <button type="button" onclick="cambiarPeriodo('semana')" id="btn_semana" class="period-btn px-3 py-1 text-xs font-bold rounded-md text-slate-600 hover:bg-slate-100 cursor-pointer transition">Semana</button>
+                            <button type="button" onclick="cambiarPeriodo('mes')" id="btn_mes" class="period-btn px-3 py-1 text-xs font-bold rounded-md bg-slate-900 text-white cursor-pointer transition">Mes</button>
+                            <button type="button" onclick="cambiarPeriodo('trimestre')" id="btn_trimestre" class="period-btn px-3 py-1 text-xs font-bold rounded-md text-slate-600 hover:bg-slate-100 cursor-pointer transition">Trimestre</button>
+                            <button type="button" onclick="cambiarPeriodo('anual')" id="btn_anual" class="period-btn px-3 py-1 text-xs font-bold rounded-md text-slate-600 hover:bg-slate-100 cursor-pointer transition">Anual</button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
@@ -252,7 +275,7 @@
                 <div>
                     <h2 class="text-sm font-extrabold text-slate-900 uppercase mb-2">Contenedores por Continente y País</h2>
                     <div id="resumenContinentes" class="grid grid-cols-3 gap-2 text-center mb-3"></div>
-                    <input type="text" id="buscarPais" oninput="renderSeccionPaises()" placeholder="Buscar país..."
+                    <input type="text" id="buscarPais" oninput="renderSeccionPaises(true)" placeholder="Buscar país..."
                         class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 mb-2 text-xs bg-slate-50 uppercase">
                     <div id="listaPaises" class="space-y-2 text-xs"></div>
                     <div id="paginacionPaises" class="hidden pt-2 mt-2 border-t border-slate-100 flex items-center justify-between gap-1 text-[11px]"></div>
@@ -260,7 +283,7 @@
 
                 <div class="pt-3 border-t border-slate-200">
                     <h2 class="text-sm font-extrabold text-slate-900 uppercase mb-2">Contenedores por Cliente</h2>
-                    <input type="text" id="buscarCliente" oninput="renderSeccionClientes()" placeholder="Buscar cliente..."
+                    <input type="text" id="buscarCliente" oninput="renderSeccionClientes(true)" placeholder="Buscar cliente..."
                         class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 mb-2 text-xs bg-slate-50 uppercase">
                     <div id="listaClientes" class="space-y-2 text-xs"></div>
                     <div id="paginacionClientes" class="hidden pt-2 mt-2 border-t border-slate-100 flex items-center justify-between gap-1 text-[11px]"></div>
@@ -316,6 +339,7 @@
 
         const TABLA_EMBARQUES = "embarques";
         const REGISTROS_POR_HOJA = 10;
+        const REGISTROS_POR_HOJA_LATERAL = 5;
 
         let embarquesRegistros = [];
         let embarquesFiltradosActuales = [];
@@ -346,6 +370,15 @@
                 .trim()
                 .replace(/\s+/g, " ")
                 .toUpperCase();
+        }
+
+        function dividirEntidadesSeparadas(valor) {
+            const texto = normalizarTextoClave(valor);
+            if (!texto || texto === "—") return [];
+            return texto
+                .split(/\s*(?:-|–|—|\||\/)\s*/)
+                .map(p => p.trim())
+                .filter(p => p && p !== "—");
         }
 
         function normalizarPlanta(tipoEmbarque, puntoCarga) {
@@ -495,70 +528,63 @@
             return "";
         }
 
-        // Razonamiento lógico para agrupar observaciones variables en causas estandarizadas
-        function analizarCausaLenguaje(textoNovedad) {
+        // Algoritmo de detección multi-etiqueta basada en reglas y patrones léxicos
+        const REGLAS_CAUSAS_NOVEDAD = [
+            { etiqueta: "CAJAS GOLPEADAS", regex: /\b(golpe\w*|aboll\w*|aplast\w*|deform\w*|hundid\w*|maltrat\w*)\b/i },
+            { etiqueta: "CAJAS SUCIAS", regex: /\b(suci\w*|polvo|tierra|grasa|mugre)\b/i },
+            { etiqueta: "CAJAS MANCHADAS", regex: /\b(manch\w*|machad\w*)\b/i },
+            { etiqueta: "CONTAMINADA", regex: /\b(contamin\w*|plaga\w*|insect\w*|extrano\w*|extraño\w*)\b/i },
+            { etiqueta: "ETIQUETA DESPEGADA", regex: /etiquet\w*\s+(despeg\w*|suelt\w*|caid\w*|caíd\w*)|despeg\w*\s+etiquet\w*/i },
+            { etiqueta: "ETIQUETAS DAÑADAS", regex: /etiquet\w*\s+(danad\w*|dañad\w*|rot\w*|rasgad\w*|ilegibl\w*|borros\w*)|(danad\w*|dañad\w*|rot\w*)\s+etiquet\w*/i },
+            { etiqueta: "SIN CODIFICAR", regex: /\b(sin\s+codific\w*|no\s+codific\w*|falta\s+codific\w*|sin\s+lote|sin\s+fech\w*)\b/i },
+            { etiqueta: "CAJAS HÚMEDAS / MOJADAS", regex: /\b(humed\w*|húmed\w*|mojad\w*|filtr\w*|agua|condens\w*)\b/i },
+            { etiqueta: "CAJAS ROTAS / DETERIORADAS", regex: /\b(rot\w*|rasgad\w*|abiert\w*|fisur\w*|quebrad\w*|deterior\w*|danad\w*|dañad\w*)\b/i },
+            { etiqueta: "NOVEDAD EN SELLOS", regex: /\b(sello\w*|precinto\w*|marchamo\w*)\b/i }
+        ];
+
+        function detectarCausasIndividuales(textoNovedad) {
             const limpio = String(textoNovedad || "").trim().replace(/\s+/g, " ");
-            if (!limpio) return null;
+            if (!limpio) return [];
 
-            const sinPrefijo = limpio
-                .replace(/^(se\s+)?(observaron|encontraron|detectaron|evidenciaron|reportaron|notaron|hallaron|presentaron)\s+/i, "")
-                .replace(/^(hubo|existen|hay)\s+/i, "")
-                .replace(/^(algunos|varios|ciertos|pocos|muchos|unos|unas|\d+([.,]\d+)?)\s+/i, "")
-                .trim();
-
-            const tLower = sinPrefijo
+            const normalizado = limpio
                 .normalize("NFD")
                 .replace(/[\u0300-\u036f]/g, "")
                 .toLowerCase();
 
-            const tieneGolpe = /golpe|aboll|aplast|deform|hundid|maltrat/.test(tLower);
-            const tieneSucio = /suci|manch|machad|contamin|polvo|tierra|grasa|mugre/.test(tLower);
-            const tieneHumedad = /humed|mojad|filtr|agua|condens|moj/.test(tLower);
-            const tieneEmpaque = /rot|rasgad|abiert|despeg|fisur|quebrad|deterior|danad|dañad/.test(tLower);
-            const tieneSello = /sello|precinto|marchamo|seguridad/.test(tLower);
-            const tieneEtiqueta = /etiquet|codific|lote|caduc|vencim|impres|rotul/.test(tLower);
+            const causasDetectadas = new Set();
 
-            if (tieneGolpe && tieneSucio) {
-                return { causaPrincipal: "Cajas golpeadas y sucias", observacionOriginal: limpio };
-            }
-            if (tieneGolpe) {
-                return { causaPrincipal: "Cajas golpeadas", observacionOriginal: limpio };
-            }
-            if (tieneSucio) {
-                return { causaPrincipal: "Cajas sucias / manchadas", observacionOriginal: limpio };
-            }
-            if (tieneHumedad) {
-                return { causaPrincipal: "Humedad o cajas mojadas", observacionOriginal: limpio };
-            }
-            if (tieneEmpaque) {
-                return { causaPrincipal: "Cajas o empaque deteriorado", observacionOriginal: limpio };
-            }
-            if (tieneSello) {
-                return { causaPrincipal: "Novedad en sellos de seguridad", observacionOriginal: limpio };
-            }
-            if (tieneEtiqueta) {
-                return { causaPrincipal: "Novedad en etiquetado o codificación", observacionOriginal: limpio };
+            REGLAS_CAUSAS_NOVEDAD.forEach(regla => {
+                if (regla.regex.test(limpio) || regla.regex.test(normalizado)) {
+                    causasDetectadas.add(regla.etiqueta);
+                }
+            });
+
+            // Si menciona etiquetas en general sin especificar despegada/dañada
+            if (
+                /\betiquet\w*\b/i.test(normalizado) &&
+                !causasDetectadas.has("ETIQUETA DESPEGADA") &&
+                !causasDetectadas.has("ETIQUETAS DAÑADAS")
+            ) {
+                causasDetectadas.add("NOVEDAD EN ETIQUETADO");
             }
 
-            const segmentos = sinPrefijo
-                .split(/(?:\s+y\s+además\s+|\s+y\s+|\s*,\s*|\s*;\s*|\.\s+)/i)
-                .map(s => s.trim())
-                .filter(Boolean);
+            // Respaldo si ninguna palabra clave conocida coincidió
+            if (causasDetectadas.size === 0) {
+                const sinPrefijo = limpio
+                    .replace(/^(se\s+)?(observaron|encontraron|detectaron|evidenciaron|reportaron|notaron|hallaron|presentaron)\s+/i, "")
+                    .replace(/^(hubo|existen|hay)\s+/i, "")
+                    .replace(/^(algunos|varios|ciertos|pocos|muchos|unos|unas|\d+([.,]\d+)?)\s+/i, "")
+                    .replace(/[.,;:!?-]+$/g, "")
+                    .trim();
 
-            let fraseBase = segmentos[0] || sinPrefijo;
-            fraseBase = fraseBase
-                .replace(/^(de\s+|en\s+|los\s+|las\s+|el\s+|la\s+|\d+\s+)/i, "")
-                .replace(/[.,;:!?-]+$/g, "")
-                .trim();
+                if (sinPrefijo) {
+                    causasDetectadas.add(sinPrefijo.toUpperCase());
+                } else {
+                    causasDetectadas.add("NOVEDAD OBSERVADA");
+                }
+            }
 
-            const causaFinal = fraseBase
-                ? fraseBase.charAt(0).toUpperCase() + fraseBase.slice(1)
-                : "Novedad observada";
-
-            return {
-                causaPrincipal: causaFinal,
-                observacionOriginal: limpio
-            };
+            return [...causasDetectadas];
         }
 
         function evaluarNovedadFila(row, resumen, campos) {
@@ -566,15 +592,17 @@
             if (!textoManual) {
                 return {
                     estado: "OK",
+                    causasNovedad: [],
                     categoriaNovedad: null,
                     observacion: campos.observacionesAuto || "Sin novedades observadas."
                 };
             }
 
-            const analisis = analizarCausaLenguaje(textoManual);
+            const causas = detectarCausasIndividuales(textoManual);
             return {
                 estado: "Novedad",
-                categoriaNovedad: analisis ? analisis.causaPrincipal : textoManual,
+                causasNovedad: causas,
+                categoriaNovedad: causas.join(" • "),
                 observacion: textoManual
             };
         }
@@ -603,6 +631,8 @@
             const fecha = row.fecha_iso || campos.fecha || row.fecha_embarque || FECHA_DEFECTO;
             const pais = normalizarTextoClave(row.destino || campos.destino) || "—";
             const cliente = normalizarTextoClave(row.cliente || campos.cliente) || "—";
+            const paisesSeparados = dividirEntidadesSeparadas(pais);
+            const clientesSeparados = dividirEntidadesSeparadas(cliente);
             const periodos = derivarPeriodos(fecha);
             const nov = evaluarNovedadFila(row, resumen, campos);
             const horaInicio = row.hora_inicio || campos.hora_inicio || "";
@@ -620,12 +650,15 @@
                 planta: normalizarPlanta(row.tipo_embarque || campos.tipo_embarque, row.punto_carga),
                 tipoEmbarque: normalizarTipoEmbarque(row.via_transporte || campos.via_transporte, campos.tipo_transporte),
                 carga: normalizarTipoCarga(row.tipo_carga || campos.tipo_carga),
-                continente: inferirContinente(pais),
+                continente: inferirContinente(paisesSeparados[0] || pais),
                 pais,
+                paisesSeparados,
                 cliente,
+                clientesSeparados,
                 cajas: calcularTotalCajas(row, resumen),
                 minutos: calcularMinutosCarga(horaInicio, horaFinal),
                 estado: nov.estado,
+                causasNovedad: nov.causasNovedad,
                 categoriaNovedad: nov.categoriaNovedad,
                 observacion: nov.observacion
             };
@@ -654,8 +687,8 @@
             const clientesSet = new Set();
 
             embarquesRegistros.forEach(e => {
-                if (e.pais && e.pais !== "—") paisesSet.add(e.pais);
-                if (e.cliente && e.cliente !== "—") clientesSet.add(e.cliente);
+                e.paisesSeparados.forEach(p => paisesSet.add(p));
+                e.clientesSeparados.forEach(c => clientesSet.add(c));
             });
 
             const paises = [...paisesSet].sort((a, b) => a.localeCompare(b, "es"));
@@ -684,6 +717,14 @@
             if (clientes.includes(prevCliente)) selCliente.value = prevCliente;
         }
 
+        window.toggleMasFiltros = function() {
+            const panel = document.getElementById("panelMasFiltros");
+            const icono = document.getElementById("iconoMasFiltros");
+            if (!panel || !icono) return;
+            const oculto = panel.classList.toggle("hidden");
+            icono.style.transform = oculto ? "rotate(0deg)" : "rotate(90deg)";
+        };
+
         window.cambiarPeriodo = function(nuevoPeriodo) {
             periodoActual = nuevoPeriodo;
             document.querySelectorAll(".period-btn").forEach(btn => {
@@ -710,13 +751,17 @@
             document.getElementById("filtroContinente").value = "TODOS";
             document.getElementById("filtroPais").value = "TODOS";
             document.getElementById("filtroCliente").value = "TODOS";
+            const fDesde = document.getElementById("filtroFechaDesde");
+            const fHasta = document.getElementById("filtroFechaHasta");
+            if (fDesde) fDesde.value = "";
+            if (fHasta) fHasta.value = "";
             const bPais = document.getElementById("buscarPais");
             const bCli = document.getElementById("buscarCliente");
             const bDet = document.getElementById("buscarDetalle");
             if (bPais) bPais.value = "";
             if (bCli) bCli.value = "";
             if (bDet) bDet.value = "";
-            actualizarDashboard();
+            cambiarPeriodo("mes");
         };
 
         window.irAHojaDetalleKpi = function(hoja) {
@@ -726,12 +771,12 @@
 
         window.irAHojaPaises = function(hoja) {
             paginaPaises = hoja;
-            renderSeccionPaises();
+            renderSeccionPaises(false);
         };
 
         window.irAHojaClientes = function(hoja) {
             paginaClientes = hoja;
-            renderSeccionClientes();
+            renderSeccionClientes(false);
         };
 
         window.renderSeccionPaises = function(reiniciarHoja = true) {
@@ -740,18 +785,18 @@
             const textoPais = (document.getElementById("buscarPais")?.value || "").trim().toUpperCase();
             const mapaPaises = {};
             data.forEach(d => {
-                if (d.pais && d.pais !== "—") {
-                    mapaPaises[d.pais] = (mapaPaises[d.pais] || 0) + 1;
-                }
+                (d.paisesSeparados || []).forEach(entidad => {
+                    mapaPaises[entidad] = (mapaPaises[entidad] || 0) + 1;
+                });
             });
             const paisesOrd = Object.entries(mapaPaises)
                 .filter(([pais]) => !textoPais || pais.toUpperCase().includes(textoPais))
                 .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"));
 
-            const totalHojasPaises = Math.max(1, Math.ceil(paisesOrd.length / REGISTROS_POR_HOJA));
+            const totalHojasPaises = Math.max(1, Math.ceil(paisesOrd.length / REGISTROS_POR_HOJA_LATERAL));
             if (paginaPaises > totalHojasPaises) paginaPaises = totalHojasPaises;
-            const inicioPaises = (paginaPaises - 1) * REGISTROS_POR_HOJA;
-            const paisesVisibles = paisesOrd.slice(inicioPaises, inicioPaises + REGISTROS_POR_HOJA);
+            const inicioPaises = (paginaPaises - 1) * REGISTROS_POR_HOJA_LATERAL;
+            const paisesVisibles = paisesOrd.slice(inicioPaises, inicioPaises + REGISTROS_POR_HOJA_LATERAL);
 
             document.getElementById("listaPaises").innerHTML = paisesVisibles.length ? paisesVisibles.map(([pais, cant]) => `
                 <div class="flex justify-between items-center py-1 border-b border-slate-100">
@@ -768,18 +813,18 @@
             const textoCliente = (document.getElementById("buscarCliente")?.value || "").trim().toUpperCase();
             const mapaClientes = {};
             data.forEach(d => {
-                if (d.cliente && d.cliente !== "—") {
-                    mapaClientes[d.cliente] = (mapaClientes[d.cliente] || 0) + 1;
-                }
+                (d.clientesSeparados || []).forEach(entidad => {
+                    mapaClientes[entidad] = (mapaClientes[entidad] || 0) + 1;
+                });
             });
             const clientesOrd = Object.entries(mapaClientes)
                 .filter(([cli]) => !textoCliente || cli.toUpperCase().includes(textoCliente))
                 .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], "es"));
 
-            const totalHojasClientes = Math.max(1, Math.ceil(clientesOrd.length / REGISTROS_POR_HOJA));
+            const totalHojasClientes = Math.max(1, Math.ceil(clientesOrd.length / REGISTROS_POR_HOJA_LATERAL));
             if (paginaClientes > totalHojasClientes) paginaClientes = totalHojasClientes;
-            const inicioClientes = (paginaClientes - 1) * REGISTROS_POR_HOJA;
-            const clientesVisibles = clientesOrd.slice(inicioClientes, inicioClientes + REGISTROS_POR_HOJA);
+            const inicioClientes = (paginaClientes - 1) * REGISTROS_POR_HOJA_LATERAL;
+            const clientesVisibles = clientesOrd.slice(inicioClientes, inicioClientes + REGISTROS_POR_HOJA_LATERAL);
 
             document.getElementById("listaClientes").innerHTML = clientesVisibles.length ? clientesVisibles.map(([cli, cant]) => `
                 <div class="flex justify-between items-center py-1 border-b border-slate-100">
@@ -808,6 +853,8 @@
             const fContinente = document.getElementById("filtroContinente").value;
             const fPais = document.getElementById("filtroPais").value;
             const fCliente = document.getElementById("filtroCliente").value;
+            const fFechaDesde = document.getElementById("filtroFechaDesde")?.value || "";
+            const fFechaHasta = document.getElementById("filtroFechaHasta")?.value || "";
 
             const filtrados = embarquesRegistros.filter(e => {
                 if (fPlanta !== "TODOS" && e.planta !== fPlanta) return false;
@@ -815,8 +862,10 @@
                 if (fCarga !== "TODOS" && e.carga !== fCarga) return false;
                 if (fTamano !== "TODOS" && e.tamano !== fTamano) return false;
                 if (fContinente !== "TODOS" && e.continente !== fContinente) return false;
-                if (fPais !== "TODOS" && e.pais !== fPais) return false;
-                if (fCliente !== "TODOS" && e.cliente !== fCliente) return false;
+                if (fPais !== "TODOS" && !(e.paisesSeparados || []).includes(fPais)) return false;
+                if (fCliente !== "TODOS" && !(e.clientesSeparados || []).includes(fCliente)) return false;
+                if (fFechaDesde && e.fecha < fFechaDesde) return false;
+                if (fFechaHasta && e.fecha > fFechaHasta) return false;
                 return true;
             });
 
@@ -934,7 +983,7 @@
 
         function renderTopNovedades(data) {
             const container = document.getElementById("listaNovedades");
-            const conNovedad = data.filter(d => d.estado === "Novedad" && d.categoriaNovedad);
+            const conNovedad = data.filter(d => d.estado === "Novedad" && (d.causasNovedad || []).length > 0);
 
             if (conNovedad.length === 0) {
                 container.innerHTML = `
@@ -946,18 +995,22 @@
             }
 
             const conteo = {};
+            let totalHallazgos = 0;
+
             conNovedad.forEach(item => {
-                if (!conteo[item.categoriaNovedad]) {
-                    conteo[item.categoriaNovedad] = { count: 0, ejemplo: item.observacion };
-                }
-                conteo[item.categoriaNovedad].count++;
+                item.causasNovedad.forEach(causa => {
+                    if (!conteo[causa]) {
+                        conteo[causa] = { count: 0, ejemplo: item.observacion };
+                    }
+                    conteo[causa].count++;
+                    totalHallazgos++;
+                });
             });
 
-            const ordenado = Object.entries(conteo).sort((a, b) => b[1].count - a[1].count);
-            const totalNov = conNovedad.length;
+            const ordenado = Object.entries(conteo).sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0], "es"));
 
             container.innerHTML = ordenado.map(([causa, info], idx) => {
-                const pct = Math.round((info.count / totalNov) * 100);
+                const pct = totalHallazgos > 0 ? Math.round((info.count / totalHallazgos) * 100) : 0;
                 return `
                     <div class="p-2.5 bg-amber-50/70 border border-amber-200 rounded-lg space-y-1">
                         <div class="flex justify-between items-center text-xs">
@@ -975,15 +1028,27 @@
         function renderPaginacionMini(contenedorId, totalItems, paginaActualMini, fnNombre) {
             const barra = document.getElementById(contenedorId);
             if (!barra) return;
-            const totalHojas = Math.max(1, Math.ceil(totalItems / REGISTROS_POR_HOJA));
+            const totalHojas = Math.max(1, Math.ceil(totalItems / REGISTROS_POR_HOJA_LATERAL));
             if (totalItems === 0 || totalHojas <= 1) {
                 barra.classList.add("hidden");
                 barra.innerHTML = "";
                 return;
             }
 
+            const maxBotones = 5;
+            let inicio = Math.max(1, paginaActualMini - Math.floor(maxBotones / 2));
+            let fin = Math.min(totalHojas, inicio + maxBotones - 1);
+            if (fin - inicio + 1 < maxBotones) {
+                inicio = Math.max(1, fin - maxBotones + 1);
+            }
+
             let botones = "";
-            for (let h = 1; h <= totalHojas; h++) {
+            if (inicio > 1) {
+                botones += `<button type="button" onclick="${fnNombre}(1)" class="min-w-6 h-6 px-1.5 rounded text-[10px] font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">1</button>`;
+                if (inicio > 2) botones += `<span class="text-slate-400 px-0.5">…</span>`;
+            }
+
+            for (let h = inicio; h <= fin; h++) {
                 const activa = h === paginaActualMini;
                 botones += `
                     <button type="button" onclick="${fnNombre}(${h})"
@@ -997,10 +1062,15 @@
                 `;
             }
 
+            if (fin < totalHojas) {
+                if (fin < totalHojas - 1) botones += `<span class="text-slate-400 px-0.5">…</span>`;
+                botones += `<button type="button" onclick="${fnNombre}(${totalHojas})" class="min-w-6 h-6 px-1.5 rounded text-[10px] font-extrabold bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer">${totalHojas}</button>`;
+            }
+
             barra.classList.remove("hidden");
             barra.innerHTML = `
                 <span class="text-slate-500 font-semibold">${paginaActualMini}/${totalHojas} (${totalItems})</span>
-                <div class="flex items-center gap-1">
+                <div class="flex items-center gap-1 flex-wrap justify-end">
                     <button type="button" ${paginaActualMini <= 1 ? "disabled" : `onclick="${fnNombre}(${paginaActualMini - 1})"`}
                         class="px-2 h-6 rounded border border-slate-200 font-bold ${
                             paginaActualMini <= 1 ? "text-slate-300 cursor-not-allowed" : "bg-white hover:bg-slate-100 text-slate-700 cursor-pointer"
