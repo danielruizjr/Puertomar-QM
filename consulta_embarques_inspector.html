@@ -277,6 +277,21 @@
             return limpia;
         }
 
+        function normalizarTipoTransporte(row, campos, resumen) {
+            const raw =
+                row?.via_transporte ??
+                campos?.via_transporte ??
+                row?.tipo_transporte ??
+                campos?.tipo_transporte ??
+                resumen?.via_transporte ??
+                resumen?.tipo_transporte ??
+                "";
+            const texto = String(raw).trim().toUpperCase();
+            if (texto.includes("TERRESTRE")) return "Terrestre";
+            if (texto.includes("MARIT") || texto.includes("MARÍTIM")) return "Marítimo";
+            return "Marítimo";
+        }
+
         function normalizarRegistroFila(row) {
             const resumen = row.resumen || {};
             const campos = resumen.campos || {};
@@ -324,6 +339,8 @@
                 resumen.dimension_contenedor
             );
 
+            const tipoTransporte = normalizarTipoTransporte(row, campos, resumen);
+
             return {
                 id: row.id,
                 numEmbarque: limpiarTextoCampo(row.codigo_embarque || campos.num_embarque, "SIN N°"),
@@ -339,6 +356,7 @@
                 destino: limpiarTextoCampo(row.destino || campos.destino, "—"),
                 tipoCarga,
                 planta,
+                tipoTransporte,
                 dimensiones,
                 totalCajas: typeof resumen.totalGeneralCajas === "number" ? resumen.totalGeneralCajas : 0,
                 inspectores,
@@ -418,6 +436,7 @@
                 `*Embarque N° ${reg.numEmbarque}*`,
                 `*Contenedor:* ${reg.contenedor}`,
                 `*Bodega:* ${reg.planta}`,
+                `*Tipo:* ${reg.tipoTransporte}`,
                 `*Fecha:* ${reg.fechaDisplay}`,
                 `*Inicio:* ${reg.horaInicio}`,
                 `*Fin:* ${reg.horaFinal}`,
@@ -637,6 +656,7 @@
                         reg.destino,
                         reg.tipoCarga,
                         reg.planta,
+                        reg.tipoTransporte,
                         reg.dimensiones,
                         reg.fechaDisplay,
                         reg.inspectores.join(" - ")
