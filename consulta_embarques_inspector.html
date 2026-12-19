@@ -343,27 +343,81 @@
                 totalCajas: typeof resumen.totalGeneralCajas === "number" ? resumen.totalGeneralCajas : 0,
                 inspectores,
                 actualizadoEn: row.actualizado_en || row.creado_en || "",
-                resumen,
-                campos
+                raw: row
             };
         }
 
-        function formatearLoteTexto(lote) {
-            const limpio = String(lote || "").trim();
-            if (!limpio) return "";
-            if (/^L\s*:/i.test(limpio)) return limpio;
-            return `L: ${limpio}`;
+        function limpiarLoteValor(valor) {
+            return String(valor || "")
+                .trim()
+                .replace(/^L\s*:\s*/i, "")
+                .trim()
+                .toUpperCase();
         }
 
-        function construirTextoCopia(reg) {
-            const resumen = reg.resumen || {};
-            const campos = reg.campos || {};
+        function extraerProductosParaCopia(row, campos, resumen) {
+            const listaRaw = Array.isArray(row?.productos)
+                ? row.productos
+                : (Array.isArray(resumen?.productos) ? resumen.productos : []);
+
+            const grupos = [];
+            for (const prod of listaRaw) {
+                if (!prod || typeof prod !== "object") continue;
+                const marca = String(prod.marca || campos?.marca || "").trim().toUpperCase();
+                const producto = String(prod.nombre || prod.producto || "").trim().toUpperCase();
+
+                const lotesUnicos = [];
+                const vistos = new Set();
+                const agregarLote = (raw) => {
+                    const limpio = limpiarLoteValor(raw);
+                    if (limpio && !vistos.has(limpio)) {
+                        vistos.add(limpio);
+                        lotesUnicos.push(limpio);
+                    }
+                };
+
+                if (Array.isArray(prod.lotes)) {
+                    prod.lotes.forEach(l => {
+                        if (typeof l === "string") agregarLote(l);
+                        else if (l && typeof l === "object") agregarLote(l.lote || l.codigo || l.nombre);
+                    });
+                }
+                if (typeof prod.lote === "string") agregarLote(prod.lote);
+
+                if (marca || producto || lotesUnicos.length > 0) {
+                    grupos.push({
+                        marca: marca || "—",
+                        producto: producto || "—",
+                        lotes: lotesUnicos
+                    });
+                }
+            }
+
+            if (grupos.length > 0) return grupos;
+
+            const marcaFallback = String(campos?.marca || "").trim().toUpperCase();
+            const prodFallback = String(campos?.producto || "").trim().toUpperCase();
+            const loteFallback = limpiarLoteValor(campos?.lote || campos?.lotes || "");
+            if (marcaFallback || prodFallback || loteFallback) {
+                return [{
+                    marca: marcaFallback || "—",
+                    producto: prodFallback || "—",
+                    lotes: loteFallback ? [loteFallback] : []
+                }];
+            }
+
+            return [{ marca: "—", producto: "—", lotes: [] }];
+        }
+
+        function construirTextoCopiaWhatsApp(reg) {
+            const row = reg.raw || {};
+            const resumen = row.resumen || {};
+            const campos = resumen.campos || {};
 
             const lineas = [
                 `*Embarque N° ${reg.numEmbarque}*`,
                 `*Contenedor:* ${reg.contenedor}`,
                 `*Bodega:* ${reg.planta}`,
-                `*Tipo de Embarque:* ${reg.tipoCarga}`,
                 `*Fecha:* ${reg.fechaDisplay}`,
                 `*Inicio:* ${reg.horaInicio}`,
                 `*Fin:* ${reg.horaFinal}`,
@@ -372,124 +426,54 @@
                 `*Cliente:* ${reg.cliente}`
             ];
 
-            // Extraer bloques de marca / producto / lotes
-            const listaProductos = [];
-            const rawProductos =
-                resumen.productos ||
-                resumen.resumenProductos ||
-                resumen.detalleProductos ||
-                resumen.packingList ||
-                resumen.estiba ||
-                campos.productos ||
-                [];
-
-            if (Array.isArray(rawProductos) && rawProductos.length > 0) {
-                const mapa = new Map();
-                for (const item of rawProductos) {
-                    if (!item || typeof item !== "object") continue;
-                    const marca = String(item.marca || campos.marca || "").trim();
-                    const producto = String(item.producto || item.descripcion || item.presentacion || "").trim();
-                    if (!marca && !producto) continue;
-
-                    const key = `${marca.toUpperCase()}||${producto.toUpperCase()}`;
-                    if (!mapa.has(key)) {
-                        mapa.set(key, { marca: marca || "—", producto: producto || "—", lotes: [] });
-                    }
-                    const entrada = mapa.get(key);
-
-                    const agregarLote = (val) => {
-                        if (!val) return;
-                        if (Array.isArray(val)) {
-                            val.forEach(agregarLote);
-                            return;
-                        }
-                        const s = String(val).trim();
-                        if (!s) return;
-                        s.split(/\s*[,;/]\s*/).forEach(part => {
-                            const f = formatearLoteTexto(part);
-                            if (f && !entrada.lotes.includes(f)) {
-                                entrada.lotes.push(f);
-                            }
-                        });
-                    };
-
-                    agregarLote(item.lotes);
-                    agregarLote(item.lote);
-                    agregarLote(item.cod_lote);
-                    agregarLote(item.codigo_lote);
+            const productos = extraerProductosParaCopia(row, campos, resumen);
+            productos.forEach((item) => {
+                lineas.push(``);
+                lineas.push(`*Marca:* ${item.marca}`);
+                lineas.push(`*Producto:* ${item.producto}`);
+                if (item.lotes.length > 1) {
+                    lineas.push(`*Lotes:*`);
+                    item.lotes.forEach(lote => lineas.push(`- L: ${lote}`));
+                } else if (item.lotes.length === 1) {
+                    lineas.push(`*Lote:* L: ${item.lotes[0]}`);
+                } else {
+                    lineas.push(`*Lote:* —`);
                 }
-                mapa.forEach(v => listaProductos.push(v));
-            } else if (campos.marca || campos.producto) {
-                const lotes = [];
-                const rawLote = campos.lotes || campos.lote || "";
-                String(rawLote).split(/\s*[,;/]\s*/).forEach(part => {
-                    const f = formatearLoteTexto(part);
-                    if (f && !lotes.includes(f)) lotes.push(f);
-                });
-                listaProductos.push({
-                    marca: String(campos.marca || "—").trim(),
-                    producto: String(campos.producto || "—").trim(),
-                    lotes
-                });
-            }
+            });
 
-            if (listaProductos.length > 0) {
-                lineas.push("");
-                listaProductos.forEach((p, idx) => {
-                    if (idx > 0) lineas.push("");
-                    lineas.push(`*Marca:* ${p.marca}`);
-                    lineas.push(`*Producto:* ${p.producto}`);
-                    if (p.lotes.length > 1) {
-                        lineas.push(`*Lotes:*`);
-                        p.lotes.forEach(l => lineas.push(`- ${l}`));
-                    } else if (p.lotes.length === 1) {
-                        lineas.push(`*Lote:* ${p.lotes[0]}`);
-                    } else {
-                        lineas.push(`*Lote:* —`);
-                    }
-                });
-            }
-
-            // Observación: solo texto adicional; si está vacío, "Sin novedad."
-            const observacionTexto = String(
+            const obsAdicional = String(
+                campos.observacionesAdicionales ??
                 campos.observaciones_adicionales ??
-                campos.observacion_adicional ??
-                resumen.observaciones_adicionales ??
-                resumen.observacion_adicional ??
-                campos.observaciones ??
-                campos.observacion ??
-                resumen.observaciones ??
+                resumen.observacionesAdicionales ??
                 ""
             ).trim();
 
-            lineas.push("");
-            lineas.push(`*Observación:* ${observacionTexto ? observacionTexto : "Sin novedad."}`);
+            lineas.push(``);
+            lineas.push(`*Observación:* ${obsAdicional ? obsAdicional : "Sin novedad."}`);
 
-            // Acción correctiva: omitir sección si está en blanco
-            const accionCorrectivaTexto = String(
+            const accionCorrectiva = String(
+                resumen.accionesCorrectivas ??
+                campos.accionesCorrectivas ??
                 campos.accion_correctiva ??
-                campos.acciones_correctivas ??
-                resumen.accion_correctiva ??
-                resumen.acciones_correctivas ??
                 ""
             ).trim();
 
-            if (accionCorrectivaTexto) {
-                lineas.push("");
-                lineas.push(`*Acción correctiva:* ${accionCorrectivaTexto}`);
+            if (accionCorrectiva) {
+                lineas.push(``);
+                lineas.push(`*Acción correctiva:* ${accionCorrectiva}`);
             }
 
             return lineas.join("\n");
         }
 
-        window.copiarResumenEmbarque = async function(id, btnEl) {
+        window.copiarEmbarqueWhatsApp = async function(id, btn) {
             const reg = registrosCache.find(r => String(r.id) === String(id));
             if (!reg) return;
 
-            const texto = construirTextoCopia(reg);
+            const texto = construirTextoCopiaWhatsApp(reg);
             try {
                 await navigator.clipboard.writeText(texto);
-            } catch {
+            } catch (_) {
                 const ta = document.createElement("textarea");
                 ta.value = texto;
                 ta.style.position = "fixed";
@@ -500,16 +484,17 @@
                 document.body.removeChild(ta);
             }
 
-            if (btnEl) {
-                const htmlOriginal = btnEl.innerHTML;
-                btnEl.innerHTML = `
+            if (btn) {
+                const original = btn.innerHTML;
+                btn.innerHTML = `
                     <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                    </svg>`;
-                btnEl.classList.add("bg-emerald-50", "border-emerald-300");
+                    </svg>
+                `;
+                btn.classList.add("border-emerald-400", "bg-emerald-50");
                 setTimeout(() => {
-                    btnEl.innerHTML = htmlOriginal;
-                    btnEl.classList.remove("bg-emerald-50", "border-emerald-300");
+                    btn.innerHTML = original;
+                    btn.classList.remove("border-emerald-400", "bg-emerald-50");
                 }, 1500);
             }
         };
@@ -736,9 +721,9 @@
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2 shrink-0">
-                            <button type="button" onclick="copiarResumenEmbarque('${String(reg.id).replace(/'/g, "\\'")}', this)"
-                                title="Copiar resumen"
-                                aria-label="Copiar resumen del embarque ${reg.numEmbarque}"
+                            <button type="button" onclick="copiarEmbarqueWhatsApp('${String(reg.id).replace(/'/g, "\\'")}', this)"
+                                title="Copiar resumen para WhatsApp"
+                                aria-label="Copiar resumen para WhatsApp"
                                 class="p-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-600 hover:text-sky-700 transition cursor-pointer">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
