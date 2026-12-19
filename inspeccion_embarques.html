@@ -125,10 +125,11 @@
                         <div class="space-y-2.5">
                             <div class="grid grid-cols-2 gap-2">
                                 <div>
-                                    <label class="block font-bold text-slate-700 mb-0.5">DIMENSIONES:</label>
+                                    <label class="block font-bold text-slate-700 mb-0.5">TIPO DE TRANSPORTE:</label>
                                     <select id="dimensiones" class="w-full border border-slate-300 p-2 md:p-1.5 rounded bg-white font-semibold uppercase">
-                                        <option value="20 PIES">20 PIES</option>
-                                        <option value="40 PIES">40 PIES</option>
+                                        <option value="TEU (20')">TEU (20')</option>
+                                        <option value="FEU (40')">FEU (40')</option>
+                                        <option value="FURGÓN">Furgón</option>
                                     </select>
                                 </div>
                                 <div>
@@ -170,28 +171,32 @@
                                         <span class="text-[10px] text-slate-500 shrink-0">▼</span>
                                     </button>
                                     <div id="menuProductosEmbarque"
-                                        class="hidden absolute left-0 right-0 mt-1 z-[100] bg-white border border-slate-300 rounded-lg shadow-xl p-2 space-y-1 max-h-60 overflow-y-auto no-print">
-                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800">
+                                        class="hidden absolute left-0 min-w-52 w-max max-w-xs mt-1 z-[100] bg-white border border-slate-300 rounded-lg shadow-xl p-2 space-y-1 max-h-60 overflow-y-auto no-print">
+                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800 whitespace-nowrap">
                                             <input type="checkbox" value="ATUN" onchange="actualizarProductosEmbarqueSeleccionados()" class="chk-prod-embarque w-3.5 h-3.5 accent-sky-600">
                                             <span>ATUN</span>
                                         </label>
-                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800">
+                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800 whitespace-nowrap">
                                             <input type="checkbox" value="SARDINA" onchange="actualizarProductosEmbarqueSeleccionados()" class="chk-prod-embarque w-3.5 h-3.5 accent-sky-600">
                                             <span>SARDINA</span>
                                         </label>
-                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800">
+                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800 whitespace-nowrap">
                                             <input type="checkbox" value="POUCH ATUN" onchange="actualizarProductosEmbarqueSeleccionados()" class="chk-prod-embarque w-3.5 h-3.5 accent-sky-600">
                                             <span>POUCH ATUN</span>
                                         </label>
-                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800">
-                                            <input type="checkbox" value="ENSALADA" onchange="actualizarProductosEmbarqueSeleccionados()" class="chk-prod-embarque w-3.5 h-3.5 accent-sky-600">
-                                            <span>ENSALADA</span>
+                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800 whitespace-nowrap">
+                                            <input type="checkbox" value="FRUTA" onchange="actualizarProductosEmbarqueSeleccionados()" class="chk-prod-embarque w-3.5 h-3.5 accent-sky-600">
+                                            <span>FRUTA</span>
                                         </label>
-                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800">
+                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800 whitespace-nowrap">
+                                            <input type="checkbox" value="VEGETALES" onchange="actualizarProductosEmbarqueSeleccionados()" class="chk-prod-embarque w-3.5 h-3.5 accent-sky-600">
+                                            <span>VEGETALES</span>
+                                        </label>
+                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800 whitespace-nowrap">
                                             <input type="checkbox" value="ESPECIALES" onchange="actualizarProductosEmbarqueSeleccionados()" class="chk-prod-embarque w-3.5 h-3.5 accent-sky-600">
                                             <span>ESPECIALES</span>
                                         </label>
-                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800">
+                                        <label class="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-slate-100 cursor-pointer font-semibold text-slate-800 whitespace-nowrap">
                                             <input type="checkbox" value="ACEITE" onchange="actualizarProductosEmbarqueSeleccionados()" class="chk-prod-embarque w-3.5 h-3.5 accent-sky-600">
                                             <span>ACEITE</span>
                                         </label>
@@ -1151,7 +1156,7 @@
                 hora_final: "HORA FINAL",
                 factura: "FACTURA",
                 booking: "BOOKING",
-                dimensiones: "DIMENSIONES",
+                dimensiones: "TIPO DE TRANSPORTE",
                 num_contenedor: "N° CONTENEDOR",
                 destino: "DESTINO",
                 cliente: "CLIENTE",
@@ -1484,35 +1489,29 @@
                 const lotesHtml = prod.lotes.map((loteObj, lIdx) => {
                     const filasTabla = loteObj.pallets.map((pal, palIdx) => `
                         <tr class="border-b border-slate-200 hover:bg-slate-50 ${pal.seleccionado ? 'bg-amber-50' : ''}">
-                            <td class="border border-slate-300 p-1 text-center align-middle no-print">
-                                <input type="checkbox" ${pal.seleccionado ? 'checked' : ''} onchange="toggleSeleccionPallet(${pIdx}, ${lIdx}, ${palIdx}, this.checked)" class="w-3.5 h-3.5 accent-red-600 cursor-pointer mx-auto block">
-                            </td>
                             <td class="border border-slate-300 p-1 text-center align-middle font-bold bg-slate-100">${palIdx + 1}</td>
                             <td class="border border-slate-300 p-1 text-center align-middle">
-                                <input type="text" inputmode="numeric" maxlength="4" value="${pal.cajas}" oninput="this.value = this.value.replace(/\\D/g, '').slice(0, 4); actualizarCampoPallet(${pIdx}, ${lIdx}, ${palIdx}, 'cajas', this.value)" class="w-20 mx-auto block border border-slate-200 rounded px-1.5 py-1 text-center font-semibold">
+                                <input type="text" inputmode="numeric" maxlength="4" value="${pal.cajas}" oninput="this.value = this.value.replace(/\\D/g, '').slice(0, 4); actualizarCampoPallet(${pIdx}, ${lIdx}, ${palIdx}, 'cajas', this.value)" class="w-16 mx-auto block border border-slate-200 rounded px-1 py-1 text-center font-semibold">
                             </td>
                             <td class="border border-slate-300 p-1 text-center align-middle">
-                                <input type="text" maxlength="7" value="${pal.pallet}" oninput="actualizarCampoPallet(${pIdx}, ${lIdx}, ${palIdx}, 'pallet', this.value)" class="w-24 mx-auto block border border-slate-200 rounded px-1.5 py-1 text-center uppercase">
+                                <input type="text" maxlength="7" value="${pal.pallet}" oninput="actualizarCampoPallet(${pIdx}, ${lIdx}, ${palIdx}, 'pallet', this.value)" class="w-20 mx-auto block border border-slate-200 rounded px-1 py-1 text-center uppercase">
                             </td>
                             <td class="border border-slate-300 p-1 text-center align-middle">
-                                <select onchange="actualizarCampoPallet(${pIdx}, ${lIdx}, ${palIdx}, 'revCodCarton', this.value)" class="w-20 mx-auto block border border-slate-200 rounded px-1 py-1 bg-white text-center">
+                                <select onchange="actualizarCampoPallet(${pIdx}, ${lIdx}, ${palIdx}, 'revCodCarton', this.value)" class="w-16 mx-auto block border border-slate-200 rounded px-1 py-1 bg-white text-center">
                                     <option value="Sí" ${pal.revCodCarton === 'Sí' ? 'selected' : ''}>Sí</option>
                                     <option value="No" ${pal.revCodCarton === 'No' ? 'selected' : ''}>No</option>
                                     <option value="N/A" ${pal.revCodCarton === 'N/A' ? 'selected' : ''}>N/A</option>
                                 </select>
                             </td>
                             <td class="border border-slate-300 p-1 text-center align-middle">
-                                <input type="text" maxlength="2" value="${pal.revCodEnv}" oninput="actualizarCampoPallet(${pIdx}, ${lIdx}, ${palIdx}, 'revCodEnv', this.value)" class="w-16 mx-auto block border border-slate-200 rounded px-1.5 py-1 text-center uppercase">
+                                <input type="text" maxlength="2" value="${pal.revCodEnv}" oninput="actualizarCampoPallet(${pIdx}, ${lIdx}, ${palIdx}, 'revCodEnv', this.value)" class="w-14 mx-auto block border border-slate-200 rounded px-1 py-1 text-center uppercase">
                             </td>
                             <td class="border border-slate-300 p-1 text-center align-middle">
-                                <select onchange="actualizarCampoPallet(${pIdx}, ${lIdx}, ${palIdx}, 'desinfeccion', this.value)" class="w-20 mx-auto block border border-slate-200 rounded px-1 py-1 bg-white text-center">
+                                <select onchange="actualizarCampoPallet(${pIdx}, ${lIdx}, ${palIdx}, 'desinfeccion', this.value)" class="w-16 mx-auto block border border-slate-200 rounded px-1 py-1 bg-white text-center">
                                     <option value="Sí" ${pal.desinfeccion === 'Sí' ? 'selected' : ''}>Sí</option>
                                     <option value="No" ${pal.desinfeccion === 'No' ? 'selected' : ''}>No</option>
                                     <option value="N/A" ${pal.desinfeccion === 'N/A' ? 'selected' : ''}>N/A</option>
                                 </select>
-                            </td>
-                            <td class="border border-slate-300 p-1 text-center align-middle">
-                                <input type="text" maxlength="7" value="${pal.obs}" oninput="actualizarCampoPallet(${pIdx}, ${lIdx}, ${palIdx}, 'obs', this.value)" class="w-24 mx-auto block border border-slate-200 rounded px-1.5 py-1 text-center uppercase">
                             </td>
                             <td class="border border-slate-300 p-1 text-center align-middle no-print">
                                 <button type="button" onclick="solicitarEliminarPallet(${pIdx}, ${lIdx}, ${palIdx})" class="px-2 py-0.5 bg-red-50 hover:bg-red-600 text-red-700 hover:text-white rounded text-[10px] font-bold transition cursor-pointer mx-auto">✕</button>
@@ -1599,15 +1598,13 @@
                                 <table class="w-full text-[11px] border-collapse border border-slate-300">
                                     <thead>
                                         <tr class="bg-slate-200 text-slate-800 text-center font-bold">
-                                            <th class="border border-slate-300 p-1.5 w-8 no-print">Sel.</th>
-                                            <th class="border border-slate-300 p-1.5 w-10">Fila</th>
-                                            <th class="border border-slate-300 p-1.5">N° Cajas</th>
-                                            <th class="border border-slate-300 p-1.5">N° Pallet</th>
-                                            <th class="border border-slate-300 p-1.5">Rev. Cód. Cartón</th>
-                                            <th class="border border-slate-300 p-1.5">Rev. Cód. Env.</th>
-                                            <th class="border border-slate-300 p-1.5">Desinf. Pallet</th>
-                                            <th class="border border-slate-300 p-1.5">Observaciones</th>
-                                            <th class="border border-slate-300 p-1.5 w-10 no-print">Borrar</th>
+                                            <th class="border border-slate-300 p-1 w-9">Fila</th>
+                                            <th class="border border-slate-300 p-1 w-20">N° Cajas</th>
+                                            <th class="border border-slate-300 p-1 w-24">N° Pallet</th>
+                                            <th class="border border-slate-300 p-1 w-20">Rev. Cód. Cartón</th>
+                                            <th class="border border-slate-300 p-1 w-16">Rev. Cód. Env.</th>
+                                            <th class="border border-slate-300 p-1 w-20">Desinf. Pallet</th>
+                                            <th class="border border-slate-300 p-1 w-10 no-print">Borrar</th>
                                         </tr>
                                     </thead>
                                     <tbody>${filasTabla}</tbody>
