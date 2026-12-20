@@ -885,8 +885,7 @@
                 const tituloProd = [nombreP, marcaP].filter(Boolean).join(" - ");
 
                 (prod.lotes || []).forEach((loteObj) => {
-                    const codLoteRaw = (loteObj.lote || "").trim().toUpperCase();
-                    const codLoteLimpio = codLoteRaw.replace(/^L:\s*/i, "");
+                    const codLote = (loteObj.lote || "").trim().toUpperCase();
                     const juliano = (loteObj.juliano || "").trim().toUpperCase() || "VARIOS";
                     const fProd = formatearFechaLocalDDMMAAAA(loteObj.fechaProd).toUpperCase() || "VARIOS";
                     const fCad = formatearFechaLocalDDMMAAAA(loteObj.fechaCad).toUpperCase() || "VARIOS";
@@ -920,14 +919,14 @@
                         }
                     });
 
-                    if (codLoteLimpio || tituloProd || filasLote.length > 0) {
+                    if (codLote || tituloProd || filasLote.length > 0) {
                         cantLotesReales++;
                         const mostrarLineaProducto = Boolean(tituloProd);
                         const filasEncabezado = mostrarLineaProducto ? 4 : 3;
                         const filasRequeridas = filasEncabezado + filasLote.length + 1;
 
                         bloquesEstiba.push({
-                            lote: codLoteLimpio ? `L: ${codLoteLimpio}` : "",
+                            lote: codLote,
                             producto: tituloProd,
                             mostrarLineaProducto,
                             fechaProd: fProd,
