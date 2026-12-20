@@ -711,7 +711,7 @@
             return null;
         }
 
-        // INCRUSTA EL LOGO EN EL ARCHIVO .XLSX GENERADO (A1:D3 SEGÚN REPORTE VACIO.xlsx)
+        // INCRUSTA EL LOGO EN EL ARCHIVO .XLSX GENERADO (A1:D2)
         async function incrustarLogoEnXlsxArrayBuffer(xlsxArrayBuffer, logoData) {
             if (!logoData || !logoData.bytes || typeof JSZip === "undefined") {
                 return new Uint8Array(xlsxArrayBuffer);
@@ -871,12 +871,6 @@
                 return est === "Cumple" ? "✓" : "X";
             };
 
-            const estadoProdSinNovedad = (palabras) => {
-                const est = buscarChecklist(checklists.producto, palabras);
-                if (!est) return "";
-                return est === "Cumple" ? "SIN NOVEDAD" : "CON NOVEDAD";
-            };
-
             const nombresProdPacking = [...new Set(productos.map(p => (p.nombre || "").trim().toUpperCase()).filter(Boolean))];
             const productoSeleccionMultiple = String(campos.producto_embarque || resumen.productoEmbarque || "").trim().toUpperCase();
             const productoCondicion = productoSeleccionMultiple || nombresProdPacking.join(" / ");
@@ -890,12 +884,12 @@
                 const marcaP = (prod.marca || "").trim().toUpperCase();
                 const tituloProd = [nombreP, marcaP].filter(Boolean).join(" - ");
 
-                (prod.lotes || []).forEach((loteObj, idxLoteEnProd) => {
+                (prod.lotes || []).forEach((loteObj) => {
                     const codLoteRaw = (loteObj.lote || "").trim().toUpperCase();
                     const codLoteLimpio = codLoteRaw.replace(/^L:\s*/i, "");
-                    const juliano = (loteObj.juliano || "").trim().toUpperCase();
-                    const fProd = formatearFechaLocalDDMMAAAA(loteObj.fechaProd).toUpperCase();
-                    const fCad = formatearFechaLocalDDMMAAAA(loteObj.fechaCad).toUpperCase();
+                    const juliano = (loteObj.juliano || "").trim().toUpperCase() || "VARIOS";
+                    const fProd = formatearFechaLocalDDMMAAAA(loteObj.fechaProd).toUpperCase() || "VARIOS";
+                    const fCad = formatearFechaLocalDDMMAAAA(loteObj.fechaCad).toUpperCase() || "VARIOS";
 
                     const filasLote = [];
                     let subtotalLote = 0;
@@ -928,7 +922,7 @@
 
                     if (codLoteLimpio || tituloProd || filasLote.length > 0) {
                         cantLotesReales++;
-                        const mostrarLineaProducto = idxLoteEnProd === 0 && Boolean(tituloProd);
+                        const mostrarLineaProducto = Boolean(tituloProd);
                         const filasEncabezado = mostrarLineaProducto ? 4 : 3;
                         const filasRequeridas = filasEncabezado + filasLote.length + 1;
 
@@ -978,9 +972,7 @@
             const realizadoPor = reg.inspectores.join(" / ");
             const aprobadoPor = reg.aprobadoPor || "";
 
-            const dimRaw = String(campos.dimensiones || "").toUpperCase().trim();
-            const esDim20 = dimRaw.includes("20");
-            const esDim40 = dimRaw.includes("40");
+            const tipoTransporte = String(campos.dimensiones || campos.tipo_transporte || "").trim().toUpperCase();
 
             const viaRaw = String(campos.via_transporte || campos.tipo_transporte || campos.tipo_embarque || "").toUpperCase();
             const esTerrestre = viaRaw.includes("TERR");
@@ -994,8 +986,7 @@
                 horaFinal: String(reg.horaFinal || "").toUpperCase(),
                 factura: String(campos.factura || "").toUpperCase(),
                 booking: String(campos.booking || "").toUpperCase(),
-                esDim20,
-                esDim40,
+                tipoTransporte,
                 numContenedor: reg.contenedor !== "—" ? reg.contenedor : "",
                 destino: reg.destino !== "—" ? reg.destino : "",
                 cliente: reg.cliente !== "—" ? reg.cliente : "",
@@ -1019,8 +1010,8 @@
                 codificado: estadoProdVisto(["codificado"]),
                 etiquetado: estadoProdVisto(["etiquetado"]),
                 sellado: estadoProdVisto(["sellado"]),
-                cartones: estadoProdSinNovedad(["cartones"]),
-                envases: estadoProdSinNovedad(["envases"]),
+                cartones: estadoProdVisto(["cartones"]),
+                envases: estadoProdVisto(["envases"]),
                 bloquesEstiba,
                 observaciones: observacionesCombinadas,
                 correccionInmediata,
@@ -1141,7 +1132,7 @@
                 secDer.push({ kind: "EMPTY_ROW" });
             }
 
-            const filaInicioEstiba = 19;
+            const filaInicioEstiba = 18;
             const filaFinEstiba = filaInicioEstiba + totalFilasEstiba - 1;
             const filaSepInferior = filaFinEstiba + 1;
             const filaObservaciones = filaSepInferior + 1;
@@ -1228,8 +1219,8 @@
                 }
             }
 
-            // CABECERA SUPERIOR (FILAS 1 A 3, COLUMNAS A A L)
-            mergeRange(1, 1, 3, 4, "FFFFFF", { top: mediumSide, bottom: mediumSide, left: mediumSide, right: thinSide });
+            // CABECERA SUPERIOR (FILAS 1 A 2, COLUMNAS A A L)
+            mergeRange(1, 1, 2, 4, "FFFFFF", { top: mediumSide, bottom: mediumSide, left: mediumSide, right: thinSide });
 
             setCell(1, 5, "DEPARTAMENTO DE CONTROL DE CALIDAD", {
                 fontName: "Arial", bold: true, fontSize: 14, align: "center", valign: "center",
@@ -1241,22 +1232,22 @@
                 fontName: "Arial", bold: true, fontSize: 14, align: "center", valign: "center",
                 border: { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide }
             });
-            mergeRange(2, 5, 3, 10, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+            mergeRange(2, 5, 2, 10, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
 
             setCell(1, 11, "Fecha de revisión: 06/01/2026\nVersión 1\nCódigo: PM-MAN-APPCC-3-F19", {
                 fontName: "Arial", bold: true, fontSize: 11, align: "center", valign: "center",
                 border: { top: mediumSide, bottom: mediumSide, left: thinSide, right: mediumSide }
             });
-            mergeRange(1, 11, 3, 12, null, { top: mediumSide, bottom: mediumSide, left: thinSide, right: mediumSide });
+            mergeRange(1, 11, 2, 12, null, { top: mediumSide, bottom: mediumSide, left: thinSide, right: mediumSide });
 
-            // DATOS GENERALES (FILAS 4 A 9)
+            // DATOS GENERALES (FILAS 3 A 8)
             const filasIzq = [
-                [4, "NÚMERO DE EMBARQUE", modelo.numEmbarque, mediumSide, thinSide],
-                [5, "FECHA", modelo.fechaDisplay, thinSide, thinSide],
-                [6, "HORA DE INICIO", modelo.horaInicio, thinSide, thinSide],
-                [7, "HORA FINAL", modelo.horaFinal, thinSide, thinSide],
-                [8, "FACTURA", modelo.factura, thinSide, thinSide],
-                [9, "BOOKING", modelo.booking, thinSide, mediumSide]
+                [3, "NÚMERO DE EMBARQUE", modelo.numEmbarque, mediumSide, thinSide],
+                [4, "FECHA", modelo.fechaDisplay, thinSide, thinSide],
+                [5, "HORA DE INICIO", modelo.horaInicio, thinSide, thinSide],
+                [6, "HORA FINAL", modelo.horaFinal, thinSide, thinSide],
+                [7, "FACTURA", modelo.factura, thinSide, thinSide],
+                [8, "BOOKING", modelo.booking, thinSide, mediumSide]
             ];
             filasIzq.forEach(([r, lbl, val, bTop, bBot]) => {
                 setCell(r, 1, lbl, { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
@@ -1265,55 +1256,53 @@
                 mergeRange(r, 3, r, 4, null, { top: bTop, bottom: bBot, left: thinSide, right: thinSide });
             });
 
-            setCell(4, 5, "N° CONTENEDOR", { fontName: "Calibri", bold: true, fontSize: 14, align: "center", valign: "center" });
-            mergeRange(4, 5, 6, 6, null, { top: mediumSide, bottom: thinSide, left: thinSide, right: thinSide });
-            setCell(4, 7, modelo.numContenedor, respuestaStyle);
-            mergeRange(4, 7, 6, 10, null, { top: mediumSide, bottom: thinSide, left: thinSide, right: thinSide });
+            setCell(3, 5, "N° CONTENEDOR", { fontName: "Calibri", bold: true, fontSize: 14, align: "center", valign: "center" });
+            mergeRange(3, 5, 5, 6, null, { top: mediumSide, bottom: thinSide, left: thinSide, right: thinSide });
+            setCell(3, 7, modelo.numContenedor, respuestaStyle);
+            mergeRange(3, 7, 5, 10, null, { top: mediumSide, bottom: thinSide, left: thinSide, right: thinSide });
 
-            setCell(7, 5, "DIMENSIONES", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            setCell(6, 5, "TIPO DE TRANSPORTE", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(6, 5, 6, 6, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+            setCell(6, 7, modelo.tipoTransporte, respuestaStyle);
+            mergeRange(6, 7, 6, 10, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+
+            setCell(7, 5, "DESTINO", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
             mergeRange(7, 5, 7, 6, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
-            setCell(7, 7, "20 PIES", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", border: allThin });
-            setCell(7, 8, modelo.esDim20 ? "✓" : "", { ...respuestaStyle, border: allThin });
-            setCell(7, 9, "40 PIES", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", border: allThin });
-            setCell(7, 10, modelo.esDim40 ? "✓" : "", { ...respuestaStyle, border: allThin });
+            setCell(7, 7, modelo.destino, respuestaStyle);
+            mergeRange(7, 7, 7, 10, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
 
-            setCell(8, 5, "DESTINO", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
-            mergeRange(8, 5, 8, 6, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
-            setCell(8, 7, modelo.destino, respuestaStyle);
-            mergeRange(8, 7, 8, 10, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+            setCell(8, 5, "CLIENTE", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(8, 5, 8, 6, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+            setCell(8, 7, modelo.cliente, respuestaStyle);
+            mergeRange(8, 7, 8, 10, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
 
-            setCell(9, 5, "CLIENTE", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
-            mergeRange(9, 5, 9, 6, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
-            setCell(9, 7, modelo.cliente, respuestaStyle);
-            mergeRange(9, 7, 9, 10, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+            // SELLOS DE PLANTA (K3:L3 etiqueta; K4, L4, K5, L5 los 4 sellos separados)
+            setCell(3, 11, "SELLOS DE PLANTA", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(3, 11, 3, 12, null, { top: mediumSide, bottom: thinSide, left: thinSide, right: mediumSide });
+            setCell(4, 11, modelo.sellosPlanta[0], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide } });
+            setCell(4, 12, modelo.sellosPlanta[1], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide } });
+            setCell(5, 11, modelo.sellosPlanta[2], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide } });
+            setCell(5, 12, modelo.sellosPlanta[3], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide } });
 
-            // SELLOS DE PLANTA (K4:L4 etiqueta; K5, L5, K6, L6 los 4 sellos separados)
-            setCell(4, 11, "SELLOS DE PLANTA", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
-            mergeRange(4, 11, 4, 12, null, { top: mediumSide, bottom: thinSide, left: thinSide, right: mediumSide });
-            setCell(5, 11, modelo.sellosPlanta[0], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide } });
-            setCell(5, 12, modelo.sellosPlanta[1], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide } });
-            setCell(6, 11, modelo.sellosPlanta[2], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide } });
-            setCell(6, 12, modelo.sellosPlanta[3], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide } });
-
-            // SELLO SATELITAL (K7 etiqueta, L7 respuesta)
-            setCell(7, 11, "SELLO SATELITAL", {
+            // SELLO SATELITAL (K6 etiqueta, L6 respuesta)
+            setCell(6, 11, "SELLO SATELITAL", {
                 fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center",
                 border: { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide }
             });
-            setCell(7, 12, modelo.selloSatelital, {
+            setCell(6, 12, modelo.selloSatelital, {
                 ...respuestaStyle,
                 border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide }
             });
 
-            // SELLOS NAVIERA (K8:K9 etiqueta, L8 y L9 separados como el documento original)
-            setCell(8, 11, "SELLOS NAVIERA ", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
-            mergeRange(8, 11, 9, 11, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
-            setCell(8, 12, modelo.sellosNaviera[0], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide } });
-            setCell(9, 12, modelo.sellosNaviera[1], { ...respuestaStyle, border: { top: thinSide, bottom: mediumSide, left: thinSide, right: mediumSide } });
+            // SELLOS NAVIERA (K7:K8 etiqueta, L7 y L8 separados como el documento original)
+            setCell(7, 11, "SELLOS NAVIERA ", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(7, 11, 8, 11, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+            setCell(7, 12, modelo.sellosNaviera[0], { ...respuestaStyle, border: { top: thinSide, bottom: thinSide, left: thinSide, right: mediumSide } });
+            setCell(8, 12, modelo.sellosNaviera[1], { ...respuestaStyle, border: { top: thinSide, bottom: mediumSide, left: thinSide, right: mediumSide } });
 
-            // FILA 10: SEPARADOR
+            // FILA 9: SEPARADOR
             for (let cc = 1; cc <= 12; cc++) {
-                setCell(10, cc, "", {
+                setCell(9, cc, "", {
                     border: {
                         top: mediumSide,
                         bottom: mediumSide,
@@ -1323,17 +1312,17 @@
                 });
             }
 
-            // SECCIÓN CONDICIONES DEL CONTENEDOR Y CONDICIÓN DEL PRODUCTO (FILAS 11 A 16)
-            setCell(11, 1, "CONDICIONES DEL CONTENEDOR", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
-            mergeRange(11, 1, 11, 4, "D9D9D9", { top: mediumSide, bottom: thinSide, left: mediumSide, right: thinSide });
+            // SECCIÓN CONDICIONES DEL CONTENEDOR Y CONDICIÓN DEL PRODUCTO (FILAS 10 A 15)
+            setCell(10, 1, "CONDICIONES DEL CONTENEDOR", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
+            mergeRange(10, 1, 10, 4, "D9D9D9", { top: mediumSide, bottom: thinSide, left: mediumSide, right: thinSide });
 
-            setCell(11, 5, "CONDICIÓN DEL PRODUCTO", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
-            mergeRange(11, 5, 11, 12, "D9D9D9", { top: mediumSide, bottom: thinSide, left: thinSide, right: mediumSide });
+            setCell(10, 5, "CONDICIÓN DEL PRODUCTO", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
+            mergeRange(10, 5, 10, 12, "D9D9D9", { top: mediumSide, bottom: thinSide, left: thinSide, right: mediumSide });
 
             const condContRows = [
-                [12, "LIMPIEZA/DESINFECCIÓN", modelo.limpieza],
-                [13, "LIBRE DE OLORES", modelo.olores],
-                [14, "CONTAMINANTES", modelo.contaminantes]
+                [11, "LIMPIEZA/DESINFECCIÓN", modelo.limpieza],
+                [12, "LIBRE DE OLORES", modelo.olores],
+                [13, "CONTAMINANTES", modelo.contaminantes]
             ];
             condContRows.forEach(([r, lbl, val]) => {
                 setCell(r, 1, lbl, { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
@@ -1342,15 +1331,15 @@
                 mergeRange(r, 3, r, 4, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
             });
 
-            setCell(15, 1, "CHEQUEO DOBLE FONDO\nMECANISMO DE CIERRE\nPARCHES", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
-            mergeRange(15, 1, 16, 2, null, { top: thinSide, bottom: mediumSide, left: mediumSide, right: thinSide });
-            setCell(15, 3, modelo.chequeoDobleFondo, respuestaStyle);
-            mergeRange(15, 3, 16, 4, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+            setCell(14, 1, "CHEQUEO DOBLE FONDO\nMECANISMO DE CIERRE\nPARCHES", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(14, 1, 15, 2, null, { top: thinSide, bottom: mediumSide, left: mediumSide, right: thinSide });
+            setCell(14, 3, modelo.chequeoDobleFondo, respuestaStyle);
+            mergeRange(14, 3, 15, 4, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
 
             const condProdCentro = [
-                [12, "PRODUCTO", modelo.productoResumen],
-                [13, "TIPO DE ESTIBA", modelo.tipoEstiba],
-                [14, "PUNTO DE CARGA", modelo.puntoCarga]
+                [11, "PRODUCTO", modelo.productoResumen],
+                [12, "TIPO DE ESTIBA", modelo.tipoEstiba],
+                [13, "PUNTO DE CARGA", modelo.puntoCarga]
             ];
             condProdCentro.forEach(([r, lbl, val]) => {
                 setCell(r, 5, lbl, { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
@@ -1359,25 +1348,25 @@
                 mergeRange(r, 7, r, 10, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
             });
 
-            setCell(15, 5, "TIPO DE EMBARQUE", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
-            mergeRange(15, 5, 16, 6, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+            setCell(14, 5, "TIPO DE EMBARQUE", { fontName: "Calibri", bold: true, fontSize: 11, align: "center", valign: "center" });
+            mergeRange(14, 5, 15, 6, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
 
-            setCell(15, 7, "TERRESTRE", { fontName: "Calibri", bold: true, fontSize: 10, align: "center", valign: "center" });
-            mergeRange(15, 7, 15, 8, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
-            setCell(15, 9, "MARÍTIMO", { fontName: "Calibri", bold: true, fontSize: 10, align: "center", valign: "center" });
-            mergeRange(15, 9, 15, 10, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+            setCell(14, 7, "TERRESTRE", { fontName: "Calibri", bold: true, fontSize: 10, align: "center", valign: "center" });
+            mergeRange(14, 7, 14, 8, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
+            setCell(14, 9, "MARÍTIMO", { fontName: "Calibri", bold: true, fontSize: 10, align: "center", valign: "center" });
+            mergeRange(14, 9, 14, 10, null, { top: thinSide, bottom: thinSide, left: thinSide, right: thinSide });
 
-            setCell(16, 7, modelo.esTerrestre ? "✓" : "", respuestaStyle);
-            mergeRange(16, 7, 16, 8, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
-            setCell(16, 9, modelo.esMaritimo ? "✓" : "", respuestaStyle);
-            mergeRange(16, 9, 16, 10, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+            setCell(15, 7, modelo.esTerrestre ? "✓" : "", respuestaStyle);
+            mergeRange(15, 7, 15, 8, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
+            setCell(15, 9, modelo.esMaritimo ? "✓" : "", respuestaStyle);
+            mergeRange(15, 9, 15, 10, null, { top: thinSide, bottom: mediumSide, left: thinSide, right: thinSide });
 
             const condProdDer = [
-                [12, "CODIFICADO", modelo.codificado, thinSide],
-                [13, "ETIQUETADO", modelo.etiquetado, thinSide],
-                [14, "SELLADO", modelo.sellado, thinSide],
-                [15, "CARTONES", modelo.cartones, thinSide],
-                [16, "ENVASES", modelo.envases, mediumSide]
+                [11, "CODIFICADO", modelo.codificado, thinSide],
+                [12, "ETIQUETADO", modelo.etiquetado, thinSide],
+                [13, "SELLADO", modelo.sellado, thinSide],
+                [14, "CARTONES", modelo.cartones, thinSide],
+                [15, "ENVASES", modelo.envases, mediumSide]
             ];
             condProdDer.forEach(([r, lbl, val, bBot]) => {
                 setCell(r, 11, lbl, {
@@ -1390,9 +1379,9 @@
                 });
             });
 
-            // FILA 17: SEPARADOR
+            // FILA 16: SEPARADOR
             for (let cc = 1; cc <= 12; cc++) {
-                setCell(17, cc, "", {
+                setCell(16, cc, "", {
                     border: {
                         top: mediumSide,
                         bottom: mediumSide,
@@ -1402,14 +1391,14 @@
                 });
             }
 
-            // PLAN DE ESTIBA / MUESTREO (FILA 18)
-            setCell(18, 1, "PLAN DE ESTIBA / MUESTREO", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
-            mergeRange(18, 1, 18, 6, "D9D9D9", { top: mediumSide, bottom: thinSide, left: mediumSide, right: mediumSide });
+            // PLAN DE ESTIBA / MUESTREO (FILA 17)
+            setCell(17, 1, "PLAN DE ESTIBA / MUESTREO", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
+            mergeRange(17, 1, 17, 6, "D9D9D9", { top: mediumSide, bottom: thinSide, left: mediumSide, right: mediumSide });
 
-            setCell(18, 7, "PLAN DE ESTIBA / MUESTREO", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
-            mergeRange(18, 7, 18, 12, "D9D9D9", { top: mediumSide, bottom: thinSide, left: mediumSide, right: mediumSide });
+            setCell(17, 7, "PLAN DE ESTIBA / MUESTREO", { fontName: "Calibri", bold: true, fontSize: 12, align: "center", valign: "center", fill: "D9D9D9" });
+            mergeRange(17, 7, 17, 12, "D9D9D9", { top: mediumSide, bottom: thinSide, left: mediumSide, right: mediumSide });
 
-            // CONTENIDO DINÁMICO DEL PACKING (FILAS 19 A filaFinEstiba)
+            // CONTENIDO DINÁMICO DEL PACKING (FILAS 18 A filaFinEstiba)
             const headersTablaPacking = [
                 "FILA", "CAJAS", "PALLET", "COD. CARTÓN", "REV. CAJAS", "CUMP. DES. PALL."
             ];
@@ -1640,9 +1629,8 @@
                 const r = idx + 1;
                 if (r === 1) return { hpt: 45.6 };
                 if (r === 2) return { hpt: 47.45 };
-                if (r === 3) return { hpt: 25.15 };
-                if (r === 10 || r === 17 || r === filaSepInferior) return { hpt: 5.1 };
-                if (r === 18) return { hpt: 21.0 };
+                if (r === 9 || r === 16 || r === filaSepInferior) return { hpt: 5.1 };
+                if (r === 17) return { hpt: 21.0 };
                 if (r === filaLineaFirma) return { hpt: 26.45 };
                 if (r === filaFirmas) return { hpt: 16.5 };
                 return { hpt: 24.95 };
@@ -1663,7 +1651,9 @@
             const logoData = await obtenerLogoParaPaqueteExcel();
             const finalBytes = await incrustarLogoEnXlsxArrayBuffer(rawXlsxBuffer, logoData);
 
-            const nombreArchivo = `Reporte_Embarque_${modelo.numEmbarque || modelo.docId}_PM-MAN-APPCC-3-F19.xlsx`;
+            const fechaArchivo = (modelo.fechaDisplay || "").replace(/\//g, ".");
+            const limpiarNombre = (txt) => String(txt || "").replace(/[\\/:*?"<>|]/g, "").trim();
+            const nombreArchivo = `Embarque ${limpiarNombre(modelo.numEmbarque || modelo.docId)} - ${limpiarNombre(modelo.cliente)}-${limpiarNombre(fechaArchivo)}.xlsx`;
             descargarBytesComoArchivo(finalBytes, nombreArchivo);
         }
 
